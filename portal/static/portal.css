@@ -1140,14 +1140,13 @@ body:has(.tabbar) .page {
   white-space: nowrap;
 }
 
-.server__ping {
+.server__state {
   color: var(--muted);
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.server--up .server__ping {
+.server--up .server__state {
   color: var(--lime);
 }
 

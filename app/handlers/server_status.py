@@ -1,4 +1,5 @@
 import html
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import structlog
@@ -13,15 +14,13 @@ from app.services.section_image_service import SECTION_IMAGE_SERVER_STATUS, get_
 from app.services.server_status_service import (
     ServerStatusEntry,
     ServerStatusError,
-    ServerStatusService,
+    server_status_service,
 )
 from app.utils.photo_message import edit_or_answer_photo
 from app.utils.timezone import format_local_datetime
 
 
 logger = structlog.get_logger(__name__)
-
-_status_service = ServerStatusService()
 
 
 async def show_server_status(callback: types.CallbackQuery, db_user: User, db: AsyncSession) -> None:
@@ -46,12 +45,12 @@ async def _render_server_status(
 ) -> None:
     texts = get_texts(db_user.language)
 
-    if settings.get_server_status_mode() != 'xray':
+    if settings.get_server_status_mode() != 'remnawave':
         await callback.answer(texts.t('SERVER_STATUS_NOT_CONFIGURED', 'Функция недоступна.'), show_alert=True)
         return
 
     try:
-        servers = await _status_service.get_servers()
+        servers = await server_status_service.get_servers()
     except ServerStatusError as error:
         logger.warning('Server status error', error=error)
         await callback.answer(
@@ -81,7 +80,7 @@ async def _render_server_status(
 
 
 def _build_status_message(
-    servers: list[ServerStatusEntry],
+    servers: Sequence[ServerStatusEntry],
     texts,
     page: int,
 ) -> tuple[str, int, int]:
@@ -127,12 +126,12 @@ def _build_status_message(
 
     if current_online:
         lines.append(texts.t('SERVER_STATUS_AVAILABLE', '✅ <b>Доступны</b>'))
-        lines.extend(_format_server_lines(current_online, texts, online=True))
+        lines.extend(_format_server_lines(current_online))
         lines.append('')
 
     if current_offline:
         lines.append(texts.t('SERVER_STATUS_UNAVAILABLE', '❌ <b>Недоступны</b>'))
-        lines.extend(_format_server_lines(current_offline, texts, online=False))
+        lines.extend(_format_server_lines(current_offline))
         lines.append('')
 
     if total_pages > 1:
@@ -180,27 +179,12 @@ def _split_into_pages(
     return pages or [([], [])]
 
 
-def _format_server_lines(
-    servers: list[ServerStatusEntry],
-    texts,
-    *,
-    online: bool,
-) -> list[str]:
+def _format_server_lines(servers: list[ServerStatusEntry]) -> list[str]:
     lines: list[str] = []
     for server in servers:
-        latency_text: str
-        if online:
-            if server.latency_ms and server.latency_ms > 0:
-                latency_text = texts.t('SERVER_STATUS_LATENCY', '{latency} мс').format(latency=server.latency_ms)
-            else:
-                latency_text = texts.t('SERVER_STATUS_LATENCY_UNKNOWN', 'нет данных')
-        else:
-            latency_text = texts.t('SERVER_STATUS_OFFLINE', 'нет ответа')
-
-        name = html.escape(server.display_name or server.name)
+        name = html.escape(server.display_name)
         flag_prefix = f'{server.flag} ' if server.flag else ''
-        server_line = f'{flag_prefix}{name} — {latency_text}'
-        lines.append(f'<blockquote>{server_line}</blockquote>')
+        lines.append(f'<blockquote>{flag_prefix}{name}</blockquote>')
 
     return lines
 

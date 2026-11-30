@@ -392,10 +392,6 @@ class Settings(BaseSettings):
 
     SERVER_STATUS_MODE: str = 'disabled'
     SERVER_STATUS_EXTERNAL_URL: str | None = None
-    SERVER_STATUS_METRICS_URL: str | None = None
-    SERVER_STATUS_METRICS_USERNAME: str | None = None
-    SERVER_STATUS_METRICS_PASSWORD: str | None = None
-    SERVER_STATUS_METRICS_VERIFY_SSL: bool = True
     SERVER_STATUS_REQUEST_TIMEOUT: int = 10
     SERVER_STATUS_ITEMS_PER_PAGE: int = 10
 
@@ -1780,15 +1776,18 @@ class Settings(BaseSettings):
             'web_app': 'external_link_miniapp',
             'web-app': 'external_link_miniapp',
             'external_link_miniapp': 'external_link_miniapp',
-            'xray': 'xray',
-            'xraychecker': 'xray',
-            'xray_metrics': 'xray',
-            'metrics': 'xray',
+            # Совместимость со старыми настройками окружения и system_settings.
+            'xray': 'remnawave',
+            'xraychecker': 'remnawave',
+            'xray_metrics': 'remnawave',
+            'metrics': 'remnawave',
         }
 
         mode = aliases.get(normalized, normalized)
-        if mode not in {'disabled', 'external_link', 'external_link_miniapp', 'xray'}:
-            raise ValueError('SERVER_STATUS_MODE must be one of: disabled, external_link, external_link_miniapp, xray')
+        if mode not in {'disabled', 'external_link', 'external_link_miniapp', 'remnawave'}:
+            raise ValueError(
+                'SERVER_STATUS_MODE must be one of: disabled, external_link, external_link_miniapp, remnawave'
+            )
         return mode
 
     @field_validator('SERVER_STATUS_ITEMS_PER_PAGE', mode='before')
@@ -4355,20 +4354,6 @@ class Settings(BaseSettings):
     def get_server_status_external_url(self) -> str | None:
         url = (self.SERVER_STATUS_EXTERNAL_URL or '').strip()
         return url or None
-
-    def get_server_status_metrics_url(self) -> str | None:
-        url = (self.SERVER_STATUS_METRICS_URL or '').strip()
-        return url or None
-
-    def get_server_status_metrics_auth(self) -> tuple[str, str] | None:
-        username = (self.SERVER_STATUS_METRICS_USERNAME or '').strip()
-        password_raw = self.SERVER_STATUS_METRICS_PASSWORD
-
-        if not username:
-            return None
-
-        password = '' if password_raw is None else str(password_raw)
-        return username, password
 
     def get_server_status_items_per_page(self) -> int:
         return max(1, self.SERVER_STATUS_ITEMS_PER_PAGE)

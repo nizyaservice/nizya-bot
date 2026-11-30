@@ -93,7 +93,7 @@
   Функции: `create_bot` — Create a Bot instance with SOCKS5 proxy and/or custom Telegram API server.
 - `app/cabinet/`
 - `app/config.py` — Python-модуль
-  Классы: `Settings` (418 методов)
+  Классы: `Settings` (416 методов)
   Функции: `transliterate_cyrillic` — Заменяет кириллические буквы латинскими, сохраняя регистр («Шмель» → «Shmel»)., `set_period_prices_from_db` — Устанавливает периоды/цены из БД., `get_db_period_prices` — Возвращает периоды/цены из БД если они загружены., `clear_db_period_prices` — Очищает кеш цен из тарифов (при переключении в classic mode)., `refresh_period_prices` — Rebuild cached period price mapping., `refresh_classic_period_prices` — Rebuild CLASSIC_PERIOD_PRICES from current settings., `get_traffic_prices`, `refresh_traffic_prices`
 - `app/database/`
 - `app/external/`
@@ -384,7 +384,7 @@
   Функции: `activate_promocode` — Activate a promo code for the current user., `deactivate_discount_promocode` — Deactivate the currently active discount promo code for the current user.
 - `app/cabinet/routes/public_catalog.py` — Python-модуль
   Классы: нет
-  Функции: `public_tariffs` — Базовый прайс-лист: тарифы без ограничений по промогруппам., `public_server_status` — Доступность узлов по метрикам Xray.
+  Функции: `public_tariffs` — Базовый прайс-лист: тарифы без ограничений по промогруппам., `public_server_status` — Состояние узлов по данным панели Remnawave.
 - `app/cabinet/routes/referral.py` — Python-модуль
   Классы: нет
   Функции: `get_referral_info` — Get referral program info for current user., `get_referral_list` — Get list of invited users., `get_referral_earnings` — Get referral earnings history., `update_reward_choice` — Сохранить, что получать и куда класть дни., `get_referral_terms` — Get referral program terms.
@@ -1845,7 +1845,7 @@
   Классы: `SectionImageDefinition`
   Функции: `get_section_image_path` — Путь к файлу баннера раздела; None — файла нет., `section_file_media` — file_id, если файл уже отправляли и он не менялся, иначе сам файл., `remember_file_photo` — Запомнить file_id отправленного файла. Безопасна для любого media., `reset_file_id_cache` — Сбросить кеш file_id (тесты и ручная перезаливка)., `get_section_image_definition`, `get_section_image_setting_key`, `get_section_image_file_id` — File_id картинки раздела; при language='en' сначала ключ '<key>.en', затем база., `get_section_media_kwargs` — Короткий хелпер для хендлеров: media=... если картинка задана, иначе {}., `get_cached_section_file_id` — File_id секции из кеша (массовая загрузка всех ui_section_image.* раз в минуту)., `resolve_cached_section_file_id` — File_id с фолбэком по иерархии: 'referral.analytics' → 'referral' → алиас → None., `resolve_section_media` — Картинка раздела для автодетекта: загруженная в админку, иначе файл из репозитория., `set_tariff_image_context` — Запомнить картинку выбранного тарифа до конца обработки апдейта., `get_tariff_image_context`, `reset_tariff_image_context` — Сбросить контекст (тесты, а также экраны без выбранного тарифа)., `get_user_language_cached` — Язык юзера из users по telegram_id (кеш 5 мин). None — не нашли/группа., `invalidate_section_cache` — Сброс кеша (вызывается после загрузки/удаления картинки в админке)., `resolve_section_image_file_id` — File_id с фолбэками; при language='en' каждый ключ сперва пробуется как '<key>.en'., `set_section_image_file_id`, `delete_section_image_file_id`
 - `app/services/server_status_service.py` — Python-модуль
-  Классы: `ServerStatusEntry`, `ServerStatusError`, `ServerStatusService` (7 методов)
+  Классы: `ServerStatusEntry`, `ServerStatusError`, `ServerStatusService` (3 методов)
   Функции: нет
 - `app/services/settings_store.py` — Python-модуль
   Классы: нет
@@ -5632,7 +5632,7 @@
   Функции: `test_section_key_maps_to_a_file`, `test_english_variant_wins_for_en_users`, `test_missing_section_has_no_file`, `test_every_banner_file_is_a_real_png` — Расширение .png должно означать PNG: Telegram-то содержимое распознает,, `test_uploaded_image_wins_over_the_file`, `test_file_is_used_when_nothing_uploaded`, `test_no_media_when_there_is_neither`, `test_db_failure_leaves_the_screen_with_the_repository_file` — Сбой чтения настроек не должен уносить экран: баннер — украшение., `test_db_failure_without_a_file_leaves_no_media` — Сбой БД и нет файла — пустые kwargs, а не исключение: экран уйдёт текстом., `test_admin_screen_still_sees_the_db_failure` — Админке «Фото разделов» ошибку чтения глушить нельзя — она её предмет., `test_file_id_is_remembered_after_the_first_send`, `test_replacing_the_file_invalidates_the_cache` — Иначе после подмены картинки бот показывал бы старую до перезапуска., `test_remember_ignores_anything_that_is_not_a_file` — В media часто приходит готовый file_id — функция не должна на нём падать., `test_autodetect_falls_back_to_the_section_file` — Подпункт без своей картинки берёт баннер раздела — и из файлов тоже., `test_autodetect_prefers_uploaded`
 - `tests/services/test_server_status_service.py` — Python-модуль
   Классы: нет
-  Функции: `test_balancer_members_are_not_listed_twice`, `test_status_latency_and_flag_are_parsed`
+  Функции: `panel_request`, `test_public_status_uses_panel_status_and_country`, `test_public_status_reports_panel_failure`, `test_legacy_status_mode_works_from_environment_and_database`
 - `tests/services/test_settings_categories.py` — Python-модуль
   Классы: нет
   Функции: `test_setting_lands_in_expected_category`, `test_no_setting_falls_into_a_single_verb_category` — Категория из одного глагола — признак забытой привязки в CATEGORY_KEY_OVERRIDES., `test_every_setting_is_exposed_unless_explicitly_excluded` — Ни одна настройка не должна пропасть из админки молча.
@@ -6128,7 +6128,7 @@
   Функции: `logged_in`, `test_form_opens`, `test_code_reaches_the_bot_and_the_bonus_is_shown`, `test_empty_code_is_refused_without_calling_the_bot`, `test_without_csrf_token_nothing_is_activated`, `test_known_refusal_is_shown_in_russian`, `test_unknown_refusal_code_falls_back_to_a_readable_text`, `test_choice_of_subscription_is_explained` — Бот отвечает 200 с success=false, когда подписок несколько.
 - `tests/web_portal/test_public_pages.py` — Python-модуль
   Классы: `Bot` (2 методов)
-  Функции: `anonymous`, `test_the_shop_window_shows_prices_without_an_account`, `test_the_shop_window_survives_a_silent_bot` — Каталог и статус не пришли — страница всё равно открывается., `test_a_down_server_is_not_hidden_from_the_shop_window`, `test_status_page_lists_servers_without_a_session`, `test_unreachable_metrics_do_not_look_like_an_outage` — Метрики молчат — это «данных нет», а не «всё легло»., `test_disabled_integration_says_nothing_about_servers`, `test_personal_sections_send_the_person_to_login`, `test_an_error_page_keeps_the_person_logged_in` — Шапка на странице ошибки — как везде: иначе человек решит, что его выкинуло.
+  Функции: `anonymous`, `test_the_shop_window_shows_prices_without_an_account`, `test_the_shop_window_survives_a_silent_bot` — Каталог и статус не пришли — страница всё равно открывается., `test_a_down_server_is_not_hidden_from_the_shop_window`, `test_status_page_lists_servers_without_a_session`, `test_unreachable_panel_does_not_look_like_an_outage` — При недоступной панели страница показывает отсутствие данных., `test_disabled_integration_says_nothing_about_servers`, `test_personal_sections_send_the_person_to_login`, `test_an_error_page_keeps_the_person_logged_in` — Шапка на странице ошибки — как везде: иначе человек решит, что его выкинуло.
 - `tests/web_portal/test_purchase_flow.py` — Python-модуль
   Классы: `Bot` (3 методов)
   Функции: `bot`, `logged_in` — Фабрика: подставить двойника бота и войти на портал по коду., `client`, `test_catalog_shows_tariffs_with_bot_prices` — Подписи цен берутся у бота: портал не пересчитывает копейки сам., `test_catalog_opens_without_a_session` — Цену человек смотрит до регистрации — иначе он просто уйдёт., `test_buying_requires_login_and_comes_back_to_the_chosen_tariff`, `test_the_switcher_chooses_which_period_is_priced` — ?days= выбирает срок, и карточка показывает цену именно этого срока., `test_tariffs_the_portal_cannot_sell_are_hidden_with_a_note` — Суточный тариф и тариф без готовых сроков оформляются только в боте., `test_purchased_tariff_is_not_offered_again`, `test_classic_sales_mode_says_so_instead_of_half_a_funnel`, `test_confirmation_shows_the_price_and_does_not_charge`, `test_confirmation_of_a_vanished_period_is_refused`, `test_confirmation_without_money_offers_no_payment_button`, `test_bonus_points_count_towards_the_price` — Денег 10 ₽, баллов 290 ₽ — покупка за 299 ₽ возможна., `test_purchase_passes_the_choice_to_the_bot`, `test_purchase_without_csrf_token_does_not_charge`, `test_purchase_with_a_foreign_csrf_token_does_not_charge`, `test_insufficient_funds_is_shown_as_the_bot_worded_it`, `test_bot_refusal_is_shown_without_a_stacktrace`

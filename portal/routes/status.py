@@ -4,8 +4,7 @@
 и у того, кто выбирает VPN, и у того, у кого он перестал подключаться. Просить
 ради ответа почту незачем.
 
-Данные берутся у бота (``/public/server-status``), он же их кэширует — страницу
-можно обновлять сколько угодно, до метрик узла каждое обновление не доходит.
+Бот отдаёт кэшированный список узлов Remnawave через ``/public/server-status``.
 """
 
 from __future__ import annotations
@@ -36,14 +35,11 @@ async def server_status(
     try:
         payload = await api.server_status()
     except CabinetApiError as error:
-        # Метрики не ответили. Пустой список показывать нельзя: он читается как
-        # «всё легло», а мы просто не знаем.
         logger.info('Статус серверов недоступен', status_code=error.status_code)
         return render(request, 'status.html', {'unknown': True}, session=session)
 
     data = payload if isinstance(payload, dict) else {}
     if not data.get('enabled'):
-        # Оператор не подключал метрики — раздела у сервиса попросту нет.
         return render(request, 'status.html', {'disabled': True}, session=session)
 
     raw = data.get('servers')
@@ -63,11 +59,9 @@ async def server_status(
     )
 
 
-def _order(server: dict[str, Any]) -> tuple[int, int, str]:
-    """Сначала упавшие, затем быстрые, затем по имени."""
-    latency = server.get('latency_ms')
+def _order(server: dict[str, Any]) -> tuple[int, str]:
+    """Сначала узлы вне сети, внутри каждой группы по имени."""
     return (
         0 if not server.get('is_online') else 1,
-        int(latency) if isinstance(latency, int) and latency > 0 else 10**6,
         str(server.get('display_name') or server.get('name') or ''),
     )

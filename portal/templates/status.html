@@ -2,20 +2,20 @@
 {% import "_icons.html" as i %}
 {% from "_parts.html" import pagehead, note, empty %}
 {% block title %}Статус серверов — {{ brand_name }}{% endblock %}
-{% block description %}Какие серверы {{ brand_name }} сейчас в сети и с какой задержкой отвечают.{% endblock %}
+{% block description %}Состояние серверов {{ brand_name }} по данным панели Remnawave.{% endblock %}
 {% block page_class %}page--wide{% endblock %}
 
 {% block content %}
 <div class="stack">
 
-  {{ pagehead('Статус серверов', 'Задержка измеряется с самих узлов и обновляется примерно раз в полминуты.', 'status') }}
+  {{ pagehead('Статус серверов', 'Состояние узлов по данным панели Remnawave.', 'status') }}
 
   {% if disabled %}
     {{ note('Сервис не публикует статус узлов.', 'info') }}
 
   {% elif unknown %}
     <section class="card card--lg card--art">
-      {% call empty('oops', 'Данных сейчас нет', 'Сбор метрик не отвечает. Это не значит, что серверы легли, — обновите страницу через минуту.') %}
+      {% call empty('oops', 'Данных сейчас нет', 'Статус узлов временно недоступен. Обновите страницу через минуту.') %}
         <div class="btn-row">
           <a class="btn btn--ghost" href="/status">Обновить</a>
         </div>
@@ -23,7 +23,7 @@
     </section>
 
   {% elif not servers %}
-    {{ note('Серверы ещё не отчитались. Загляните чуть позже.', 'info') }}
+    {{ note('Панель пока не вернула ни одного узла.', 'info') }}
 
   {% else %}
     <section class="card">
@@ -33,7 +33,7 @@
           {% if offline_count == 0 %}Все {{ total }} в сети{% else %}{{ offline_count }} из {{ total }} вне сети{% endif %}
         </span>
         <span class="muted small">
-          {{ online_count }} {{ online_count|plural('сервер отвечает', 'сервера отвечают', 'серверов отвечают') }} на проверку
+          {{ online_count }} {{ online_count|plural('сервер подключён', 'сервера подключены', 'серверов подключено') }} к панели
         </span>
         <a class="small" href="/status">{{ i.icon('refresh') }} Обновить</a>
       </div>
@@ -44,10 +44,10 @@
         <div class="server {{ 'server--up' if server.is_online else 'server--down' }}">
           {% if server.flag %}<span class="server__flag" aria-hidden="true">{{ server.flag }}</span>{% endif %}
           <span class="server__name">{{ server.display_name }}</span>
-          <span class="server__ping">
-            {% if not server.is_online %}нет ответа
-            {% elif server.latency_ms %}{{ server.latency_ms }} мс
-            {% else %}в сети{% endif %}
+          <span class="server__state">
+            {% if server.is_disabled %}отключён
+            {% elif server.is_online %}в сети
+            {% else %}вне сети{% endif %}
           </span>
         </div>
       {% endfor %}

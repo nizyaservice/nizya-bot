@@ -39,12 +39,13 @@ TARIFF: dict[str, Any] = {
 
 STATUS: dict[str, Any] = {
     'enabled': True,
-    'total': 2,
+    'total': 3,
     'online': 1,
-    'offline': 1,
+    'offline': 2,
     'servers': [
-        {'name': 'nl', 'display_name': 'Нидерланды', 'flag': '🇳🇱', 'latency_ms': 31, 'is_online': True},
-        {'name': 'fi', 'display_name': 'Финляндия', 'flag': '🇫🇮', 'latency_ms': None, 'is_online': False},
+        {'name': 'ru', 'display_name': 'Москва', 'flag': '🇷🇺', 'is_online': True},
+        {'name': 'fi', 'display_name': 'Финляндия', 'flag': '🇫🇮', 'is_online': False},
+        {'name': 'de', 'display_name': 'Германия', 'flag': '🇩🇪', 'is_online': False, 'is_disabled': True},
     ],
 }
 
@@ -112,7 +113,7 @@ def test_the_shop_window_survives_a_silent_bot(anonymous):
 def test_a_down_server_is_not_hidden_from_the_shop_window(anonymous):
     text = anonymous(Bot()).get('/').text
 
-    assert '1 из 2 вне сети' in text
+    assert '2 из 3 вне сети' in text
 
 
 # ─── статус серверов ───
@@ -122,14 +123,16 @@ def test_status_page_lists_servers_without_a_session(anonymous):
     response = anonymous(Bot()).get('/status')
 
     assert response.status_code == 200
-    assert 'Нидерланды' in response.text
-    assert '31 мс' in response.text
+    assert 'Москва' in response.text
+    assert '1 сервер подключён к панели' in response.text
     assert 'Финляндия' in response.text
-    assert 'нет ответа' in response.text
+    assert 'Германия' in response.text
+    assert 'отключён' in response.text
+    assert 'Задержка' not in response.text
 
 
-def test_unreachable_metrics_do_not_look_like_an_outage(anonymous):
-    """Метрики молчат — это «данных нет», а не «всё легло»."""
+def test_unreachable_panel_does_not_look_like_an_outage(anonymous):
+    """При недоступной панели страница показывает отсутствие данных."""
     response = anonymous(Bot(status=httpx.Response(503, json={'detail': 'down'}))).get('/status')
 
     assert response.status_code == 200

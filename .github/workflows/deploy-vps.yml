@@ -66,3 +66,10 @@ jobs:
           done
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" 'docker logs remnawave_bot --tail 50'
           exit 1
+
+      - name: Remove retired checker container
+        run: >-
+          ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST"
+          'checker=$(docker ps -aq --filter "name=^/remnawave_bot_xray_checker$"
+          --filter "label=com.docker.compose.service=xray-checker")
+          && if [ -n "$checker" ]; then docker container rm -f "$checker"; fi'

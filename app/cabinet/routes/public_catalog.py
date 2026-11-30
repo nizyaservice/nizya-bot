@@ -10,14 +10,11 @@
 и цены там уже с его скидками. Поэтому цена с витрины — верхняя граница: она
 может только уменьшиться после входа, но не вырасти.
 
-Статус серверов кэшируется на ``STATUS_CACHE_SECONDS``: ручка открыта всем, а
-за ней живой запрос к метрикам узла — без кэша любой обход страницы превращался
-бы в нагрузку на него.
+Статус серверов берётся из общего кэша ответов панели Remnawave.
 """
 
 from __future__ import annotations
 
-import time
 from typing import Any
 
 import structlog
@@ -27,18 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.cabinet.dependencies import get_cabinet_db
 from app.config import settings
 from app.database.crud.tariff import get_tariffs_for_user
-from app.services.server_status_service import ServerStatusError, ServerStatusService
+from app.services.server_status_service import ServerStatusError, server_status_service
 
 
 logger = structlog.get_logger(__name__)
 
 router = APIRouter(prefix='/public', tags=['Cabinet:Public'])
-
-#: Насколько живёт общий ответ о статусе серверов.
-STATUS_CACHE_SECONDS = 20.0
-
-_status_service = ServerStatusService()
-_status_cache: tuple[float, dict[str, Any]] | None = None
 
 
 @router.get('/tariffs', summary='Каталог тарифов без авторизации')
@@ -76,25 +67,16 @@ async def public_tariffs(
 
 @router.get('/server-status', summary='Статус серверов без авторизации')
 async def public_server_status() -> dict[str, Any]:
-    """Доступность узлов по метрикам Xray.
+    """Состояние узлов по данным панели Remnawave.
 
-    ``enabled=false`` — интеграция не настроена оператором; это не ошибка, и
-    портал просто не рисует раздел. Отказ самих метрик — 503: страница скажет,
-    что данных сейчас нет, вместо того чтобы показать пустой список как «всё
-    легло».
+    ``enabled=false`` означает выключенную интеграцию. Код 503 означает, что
+    панель временно не отдала данные.
     """
-    # Кэш общий на процесс: без него открытая ручка била бы по метрикам узла.
-    global _status_cache
-
-    if settings.get_server_status_mode() != 'xray':
+    if settings.get_server_status_mode() != 'remnawave':
         return {'enabled': False, 'servers': [], 'total': 0, 'online': 0, 'offline': 0}
 
-    now = time.monotonic()
-    if _status_cache is not None and now - _status_cache[0] < STATUS_CACHE_SECONDS:
-        return _status_cache[1]
-
     try:
-        servers = await _status_service.get_servers()
+        servers = await server_status_service.get_servers()
     except ServerStatusError as error:
         logger.info('Публичный статус серверов недоступен', error=str(error))
         raise HTTPException(
@@ -102,23 +84,21 @@ async def public_server_status() -> dict[str, Any]:
             detail='Server status is temporarily unavailable',
         ) from error
 
-    online = [server for server in servers if server.is_online]
-    payload: dict[str, Any] = {
+    online = sum(server.is_online for server in servers)
+    return {
         'enabled': True,
         'total': len(servers),
-        'online': len(online),
-        'offline': len(servers) - len(online),
+        'online': online,
+        'offline': len(servers) - online,
         'servers': [
             {
                 'name': server.name,
-                'display_name': server.display_name or server.name,
-                'flag': server.flag or None,
-                'latency_ms': server.latency_ms,
+                'display_name': server.display_name,
+                'flag': server.flag,
+                'latency_ms': None,  # Поле для клиентов старой версии API.
                 'is_online': server.is_online,
+                'is_disabled': server.is_disabled,
             }
             for server in servers
         ],
     }
-
-    _status_cache = (now, payload)
-    return payload

@@ -894,7 +894,7 @@ def get_info_menu_keyboard(
                     )
                 ]
             )
-    elif server_status_mode == 'xray':
+    elif server_status_mode == 'remnawave':
         buttons.append(
             [
                 InlineKeyboardButton(

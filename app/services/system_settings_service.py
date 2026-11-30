@@ -623,7 +623,7 @@ class BotConfigurationService:
             ChoiceOption('disabled', '🚫 Отключено'),
             ChoiceOption('external_link', '🌐 Внешняя ссылка'),
             ChoiceOption('external_link_miniapp', '🧭 Mini App ссылка'),
-            ChoiceOption('xray', '📊 XRay Checker'),
+            ChoiceOption('remnawave', '📊 Панель Remnawave'),
         ],
         'YOOKASSA_PAYMENT_MODE': [
             ChoiceOption('full_payment', '💳 Полная оплата'),
@@ -2402,6 +2402,8 @@ class BotConfigurationService:
             logger.debug('Пропуск применения настройки : значение задано через окружение', key=key)
             return
         try:
+            if key == 'SERVER_STATUS_MODE':
+                value = Settings.normalize_server_status_mode(value)
             setattr(settings, key, value)
             if key == 'SALES_MODE':
                 if settings.is_classic_mode():
