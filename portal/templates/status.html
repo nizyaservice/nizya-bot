@@ -57,38 +57,31 @@
       {% endif %}
 
       <div class="status-map">
-        {% for (code, name), hosts in countries %}
-          <span class="status-map__flag status-map__flag--{{ code }}" aria-hidden="true"></span>
+        {% for country in countries %}
+          <span class="status-map__flag status-map__flag--{{ country.code }}" aria-hidden="true"></span>
         {% endfor %}
-        <img class="status-map__outlines" src="/static/img/status-map/outlines.webp" width="2160" height="1080"
-             alt="Карта мира{% if countries %}. Страны с серверами — {% for (code, name), hosts in countries %}{{ name }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}">
+        <img class="status-map__outlines" src="/static/img/status-map/outlines.webp" width="1800" height="1280"
+             alt="Карта Европы{% if countries %}. Страны с серверами — {{ countries|map(attribute='name')|join(', ') }}{% endif %}">
+        {% if countries %}
+          <svg class="status-map__labels" viewBox="0 0 1800 1280" aria-hidden="true">
+            {% for country in countries %}
+              {% set left = country.x < 900 %}
+              <g>
+                <title>{% for host in country.hosts %}{{ host.display_name or host.name }} — {{ 'отключён' if host.is_disabled else 'в сети' if host.is_online else 'нет данных' if host.is_online is none else 'вне сети' }}{{ ', ' if not loop.last }}{% endfor %}</title>
+                <polyline points="{{ country.x }},{{ country.y }} {{ 340 if left else 1460 }},{{ country.label_y }} {{ 32 if left else 1768 }},{{ country.label_y }}"/>
+                <text x="{{ 32 if left else 1768 }}" y="{{ country.label_y - 6 }}" text-anchor="{{ 'start' if left else 'end' }}">{{ country.name }}</text>
+              </g>
+            {% endfor %}
+          </svg>
+        {% endif %}
       </div>
     </section>
 
     {% if other_servers %}
       <section class="status-section" aria-labelledby="other-servers">
-        <h2 id="other-servers">Другие направления</h2>
+        <h2 id="other-servers">Дополнительные серверы</h2>
         <div class="servers">
           {% for server in other_servers %}{{ server_card(server) }}{% endfor %}
-        </div>
-      </section>
-    {% endif %}
-
-    {% if countries %}
-      <section class="status-section" aria-labelledby="servers-by-country">
-        <h2 id="servers-by-country">Серверы по странам</h2>
-        <div class="status-countries">
-          {% for (code, name), hosts in countries %}
-            <details class="status-country">
-              <summary>
-                {{ name }}
-                <span class="muted small">{{ hosts|length }} {{ hosts|length|plural('хост', 'хоста', 'хостов') }}</span>
-              </summary>
-              <div class="status-country__servers">
-                {% for server in hosts %}{{ server_card(server) }}{% endfor %}
-              </div>
-            </details>
-          {% endfor %}
         </div>
       </section>
     {% endif %}

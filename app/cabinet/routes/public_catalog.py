@@ -95,6 +95,7 @@ async def public_server_status() -> dict[str, Any]:
                 'name': server.name,
                 'display_name': server.display_name,
                 'flag': server.flag,
+                'country_codes': list(server.country_codes),
                 'latency_ms': None,  # Поле для клиентов старой версии API.
                 'is_online': server.is_online,
                 'is_disabled': server.is_disabled,

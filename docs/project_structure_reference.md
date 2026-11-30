@@ -3794,7 +3794,7 @@
   Функции: `round_mark` — Круглая метка в фирменном кольце, углы прозрачные — ложится на любой фон., `square_icon` — Непрозрачный квадрат на фирменном фоне., `main`
 - `portal/tools/make_status_map.py` — Python-модуль
   Классы: нет
-  Функции: `equal_earth` — Проекция Equal Earth, https://proj.org/en/stable/operations/projections/eqearth.html., `project`, `bounds`, `flag_patch`, `write_atlas` — Уложить фрагменты рядами и связать координаты карты и атласа через CSS., `build`
+  Функции: `project` — Ортографическая проекция с центром в Европе., `bounds`, `fit_flag` — Поместить рисунок флага в широкую часть узкой изогнутой страны., `flag_patch`, `write_atlas` — Уложить фрагменты рядами и связать координаты карты и атласа через CSS., `build`
 
 ## scripts
 

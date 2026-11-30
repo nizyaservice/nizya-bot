@@ -92,10 +92,12 @@ async def test_public_status_uses_subscription_names_and_panel_node_states(panel
         ('Узел без привязки', None, None, False),
         ('Общий инбаунд', None, None, False),
     ]
+    assert status['servers'][-1]['country_codes'] == ['DE', 'FI', 'SE']
     assert status['servers'][0] == {
         'name': '🇷🇺 Анти-глушилка #1',
         'display_name': 'Анти-глушилка #1',
         'flag': '🇷🇺',
+        'country_codes': ['RU'],
         'latency_ms': None,
         'is_online': True,
         'is_disabled': False,

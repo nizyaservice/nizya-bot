@@ -39,18 +39,28 @@ def _country_key(name: str) -> str:
 
 
 @cache
-def _country_names() -> dict[str, tuple[str, str]]:
+def _map_index() -> tuple[dict[str, Any], dict[str, str]]:
     countries = json.loads(COUNTRIES_PATH.read_text(encoding='utf-8'))
-    return {_country_key(alias): (code, name) for code, (name, aliases) in countries.items() for alias in aliases}
+    aliases = {_country_key(alias): code for code, (_, names, _) in countries.items() for alias in names}
+    return countries, aliases
 
 
-def _country_for(server: dict[str, Any]) -> tuple[str, str] | None:
-    # Флаг в подписке может относиться к ноде, на которой размещён тематический хост.
-    key = _country_key(str(server.get('display_name') or server.get('name') or ''))
-    names = _country_names()
-    if key in names:
-        return names[key]
-    return names.get(re.sub(r' \d+$', '', key))
+def _map_labels(hosts_by_code: dict[str, list], geography: dict) -> list[dict]:
+    """Разнести подписи по высоте на каждом краю карты, сохраняя порядок выносок."""
+    labels = []
+    for code, hosts in hosts_by_code.items():
+        name, _, (x, y) = geography[code]
+        labels.append({'code': code, 'name': name, 'x': x, 'y': y, 'hosts': hosts})
+
+    for left in (True, False):
+        column = sorted((item for item in labels if (item['x'] < 900) == left), key=lambda item: item['y'])
+        spacing = min(66, 1160 // max(1, len(column) - 1))
+        previous = 0
+        for index, item in enumerate(column):
+            bottom = 1220 - (len(column) - index - 1) * spacing
+            item['label_y'] = min(bottom, max(60, item['y'], previous + spacing))
+            previous = item['label_y']
+    return sorted(labels, key=lambda item: item['name'])
 
 
 @router.get('/status', response_class=HTMLResponse)
@@ -71,16 +81,21 @@ async def server_status(
 
     raw = data.get('servers')
     servers = [item for item in (raw if isinstance(raw, list) else []) if isinstance(item, dict)]
-    by_country: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    geography, aliases = _map_index()
+    by_country: dict[str, list[dict[str, Any]]] = {}
     other_servers = []
     for server in sorted(servers, key=_order):
-        country = _country_for(server)
-        if country is None:
+        name = str(server.get('display_name') or server.get('name') or '')
+        location = re.split(r'\s+[—–-]\s+|[|•(\[]', name, maxsplit=1)[0]
+        named_country = aliases.get(re.sub(r' \d+$', '', _country_key(location)))
+        # Название определяет тип хоста, географию дают связанные ноды панели.
+        node_codes = {str(code).lower() for code in server.get('country_codes') or []}
+        location_codes = node_codes or {named_country}
+        visible = location_codes.intersection(geography)
+        for code in visible:
+            by_country.setdefault(code, []).append(server)
+        if not named_country or not visible:
             other_servers.append(server)
-        else:
-            by_country.setdefault(country, []).append(server)
-
-    countries = sorted(by_country.items(), key=lambda item: _country_key(item[0][1]))
 
     return render(
         request,
@@ -90,7 +105,7 @@ async def server_status(
             'online_count': int(data.get('online') or 0),
             'offline_count': int(data.get('offline') or 0),
             'unknown_count': int(data.get('unknown') or 0),
-            'countries': countries,
+            'countries': _map_labels(by_country, geography),
             'other_servers': other_servers,
         },
         session=session,

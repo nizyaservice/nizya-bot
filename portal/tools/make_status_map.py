@@ -19,12 +19,14 @@ from collections import defaultdict
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 
 PORTAL = Path(__file__).resolve().parents[1]
-SIZE = (2160, 1080)
-PADDING = 22
+SIZE = (1800, 1280)
+CENTER_LAT = math.radians(54)
+CENTER_LON = 16
+SCALE = 1980
 ATLAS_WIDTH = 2304
 GUTTER = 2
 
@@ -34,30 +36,13 @@ type Polygon = list[Ring]
 type Box = tuple[int, int, int, int]
 
 
-def equal_earth(longitude: float, latitude: float) -> tuple[float, float]:
-    """Проекция Equal Earth, https://proj.org/en/stable/operations/projections/eqearth.html."""
-    a1, a2, a3, a4 = 1.340264, -0.081106, 0.000893, 0.003796
-    m = math.sqrt(3) / 2
-    theta = math.asin(m * math.sin(math.radians(latitude)))
-    x = (
-        math.radians(longitude)
-        * math.cos(theta)
-        / (m * (a1 + 3 * a2 * theta**2 + theta**6 * (7 * a3 + 9 * a4 * theta**2)))
-    )
-    y = theta * (a1 + a2 * theta**2 + theta**6 * (a3 + a4 * theta**2))
-    return x, y
-
-
 def project(longitude: float, latitude: float) -> Point:
-    width, height = SIZE
-    x, y = equal_earth(longitude, latitude)
-    return round(width / 2 + x * SCALE), round(height / 2 - y * SCALE)
-
-
-SCALE = min(
-    (SIZE[0] / 2 - PADDING) / equal_earth(180, 0)[0],
-    (SIZE[1] / 2 - PADDING) / equal_earth(0, 90)[1],
-)
+    """Ортографическая проекция с центром в Европе."""
+    lat = math.radians(latitude)
+    lon = math.radians(longitude - CENTER_LON)
+    x = math.cos(lat) * math.sin(lon)
+    y = math.cos(CENTER_LAT) * math.sin(lat) - math.sin(CENTER_LAT) * math.cos(lat) * math.cos(lon)
+    return round(SIZE[0] / 2 + x * SCALE), round(SIZE[1] / 2 - y * SCALE)
 
 
 def bounds(rings: list[Ring]) -> Box:
@@ -65,27 +50,68 @@ def bounds(rings: list[Ring]) -> Box:
     return min(xs), min(ys), max(xs) + 1, max(ys) + 1
 
 
-def flag_patch(polygons: list[Polygon], flag_path: Path, converter: str) -> tuple[Box, Image.Image]:
+def fit_flag(flag: Image.Image, mask: Image.Image) -> Image.Image:
+    """Поместить рисунок флага в широкую часть узкой изогнутой страны."""
+    width, height = mask.size
+    if min(mask.size) < 20 or mask.histogram()[255] >= width * height * 0.3:
+        return flag.resize(mask.size, Image.Resampling.LANCZOS)
+
+    core = mask.copy()
+    core.thumbnail((96, 96))
+    scale = width / core.width
+    scale_y = height / core.height
+    core = ImageOps.expand(core, border=1)
+    radius = 1
+    while (smaller := core.filter(ImageFilter.MinFilter(3))).getbbox():
+        core = smaller
+        radius += 1
+    box = core.getbbox()
+    if box is None:
+        return flag.resize(mask.size, Image.Resampling.LANCZOS)
+    cx, cy = next((x, y) for y in range(box[1], box[3]) for x in range(box[0], box[2]) if core.getpixel((x, y)))
+    cx = (cx - 0.5) * scale
+    cy = (cy - 0.5) * scale_y
+    half = radius * scale * 2
+    # Растягиваем крайние пиксели флага до границ остальных частей полигона.
+    xs = (0, max(0, round(cx - half)), min(width, round(cx + half)), width)
+    ys = (0, max(0, round(cy - half * 0.75)), min(height, round(cy + half * 0.75)), height)
+    src_x = (0, 1, flag.width - 1, flag.width)
+    src_y = (0, 1, flag.height - 1, flag.height)
+    result = Image.new('RGBA', mask.size)
+    for i in range(3):
+        for j in range(3):
+            size = xs[i + 1] - xs[i], ys[j + 1] - ys[j]
+            if min(size) > 0:
+                tile = flag.resize(size, Image.Resampling.LANCZOS, (src_x[i], src_y[j], src_x[i + 1], src_y[j + 1]))
+                result.paste(tile, (xs[i], ys[j]))
+    return result
+
+
+def flag_patch(polygons: list[Polygon], flag_path: Path, converter: str) -> tuple[Box, Image.Image] | None:
     png = subprocess.check_output(  # noqa: S603 — локальный конвертер, без shell
         [converter, '-w', '320', '-h', '240', str(flag_path)],
     )
     with Image.open(BytesIO(png)) as source:
         flag = source.convert('RGBA')
 
-    left, top, right, bottom = bounds([polygon[0] for polygon in polygons])
-    patch = Image.new('RGBA', (right - left, bottom - top))
+    patch = Image.new('RGBA', SIZE)
     for polygon in polygons:
         x0, y0, x1, y1 = bounds([polygon[0]])
-        size = x1 - x0, y1 - y0
+        left, top = max(x0, 0), max(y0, 0)
+        right, bottom = min(x1, SIZE[0]), min(y1, SIZE[1])
+        if left >= right or top >= bottom:
+            continue
+        size = right - left, bottom - top
         mask = Image.new('L', size)
         draw = ImageDraw.Draw(mask)
         for index, ring in enumerate(polygon):
-            points = [(x - x0, y - y0) for x, y in ring]
+            points = [(x - left, y - top) for x, y in ring]
             draw.polygon(points, fill=0 if index else 255)
-        clipped = flag.resize(size, Image.Resampling.LANCZOS)
+        clipped = fit_flag(flag, mask)
         clipped.putalpha(mask)
-        patch.alpha_composite(clipped, (x0 - left, y0 - top))
-    return (left, top, right, bottom), patch
+        patch.alpha_composite(clipped, (left, top))
+    box = patch.getbbox()
+    return (box, patch.crop(box)) if box else None
 
 
 def write_atlas(out: Path, patches: dict[str, tuple[Box, Image.Image]]) -> None:
@@ -139,10 +165,17 @@ def build(countries_path: Path, flags: Path, converter: str) -> None:
         if geometry['type'] == 'Polygon':
             coordinates = [coordinates]
 
-        polygons = [[[project(*point) for point in ring] for ring in polygon] for polygon in coordinates]
+        # Исключаем обратную сторону земного шара и заморские территории.
+        polygons = [
+            [[project(*point) for point in ring] for ring in polygon]
+            for polygon in coordinates
+            if any(-42 < lon < 90 and 24 < lat < 83 for lon, lat in polygon[0])
+        ]
+        if not polygons:
+            continue
         for polygon in polygons:
             for ring in polygon:
-                draw.line(ring, fill=(153, 163, 195, 150), width=2)
+                draw.line(ring, fill=(117, 133, 155, 220), width=2)
 
         code = props['ISO_A2_EH'].lower()
         if not re.fullmatch(r'[a-z]{2}', code) or not (flags / f'{code}.svg').is_file():
@@ -150,13 +183,29 @@ def build(countries_path: Path, flags: Path, converter: str) -> None:
 
         polygons_by_country[code].extend(polygons)
         aliases = {props.get(key) for key in ('NAME_RU', 'NAME_EN', 'NAME', 'NAME_LONG', 'FORMAL_EN', 'NAME_ALT')}
-        names[code] = props['NAME_RU'] or props['NAME_EN'], sorted(name for name in aliases if name)
+        anchor = project(props['LABEL_X'], props['LABEL_Y'])
+        names[code] = props['NAME_RU'] or props['NAME_EN'], sorted(name for name in aliases if name), anchor
 
     out = PORTAL / 'static/img/status-map'
     outline.save(out / 'outlines.webp', lossless=True, method=6)
-    patches = {
-        code: flag_patch(polygons, flags / f'{code}.svg', converter) for code, polygons in polygons_by_country.items()
-    }
+    patches = {}
+    for code, polygons in polygons_by_country.items():
+        patch = flag_patch(polygons, flags / f'{code}.svg', converter)
+        if patch is None:
+            del names[code]
+            continue
+        patches[code] = patch
+        box, image = patch
+        name, aliases, (x, y) = names[code]
+        if not (box[0] <= x < box[2] and box[1] <= y < box[3] and image.getpixel((x - box[0], y - box[1]))[3]):
+            # В частности, центр России лежит за правой границей европейской карты.
+            sample = image.getchannel('A').resize((64, 64), Image.Resampling.BOX)
+            candidates = [(i, j) for j in range(64) for i in range(64) if sample.getpixel((i, j))]
+            if candidates:
+                i, j = min(candidates, key=lambda point: (point[0] - 31.5) ** 2 + (point[1] - 31.5) ** 2)
+                x = box[0] + int((i + 0.5) * image.width / 64)
+                y = box[1] + int((j + 0.5) * image.height / 64)
+            names[code] = name, aliases, (x, y)
     write_atlas(out, patches)
     (out / 'countries.json').write_text(
         json.dumps(names, ensure_ascii=False, sort_keys=True, indent=2) + '\n',

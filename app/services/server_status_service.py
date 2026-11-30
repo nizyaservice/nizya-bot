@@ -21,6 +21,7 @@ STATUS_CACHE_SECONDS = 20.0
 class ServerStatusEntry:
     name: str
     flag: str | None
+    country_codes: tuple[str, ...]
     display_name: str
     is_online: bool | None
     is_disabled: bool
@@ -92,6 +93,9 @@ class ServerStatusService:
         states = {bool(node.is_connected and not node.is_disabled) for node in nodes}
         return ServerStatusEntry(
             name=name,
+            country_codes=tuple(
+                sorted(code for code in countries if re.fullmatch('[A-Z]{2}', code) and code not in {'XX', 'ZZ'})
+            ),
             flag=flag,
             display_name=display_name or name,
             is_online=next(iter(states)) if len(states) == 1 else None,

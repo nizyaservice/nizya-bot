@@ -44,7 +44,13 @@ STATUS: dict[str, Any] = {
     'offline': 2,
     'unknown': 1,
     'servers': [
-        {'name': '🇷🇺 Анти-глушилка #1', 'display_name': 'Анти-глушилка #1', 'flag': '🇷🇺', 'is_online': True},
+        {
+            'name': '🇷🇺 Анти-глушилка #1',
+            'display_name': 'Анти-глушилка #1',
+            'flag': '🇷🇺',
+            'country_codes': ['RU'],
+            'is_online': True,
+        },
         {'name': 'Финляндия', 'display_name': 'Финляндия', 'flag': None, 'is_online': False},
         {'name': '🇩🇪 Germany #2', 'display_name': 'Germany #2', 'flag': '🇩🇪', 'is_online': False, 'is_disabled': True},
         {'name': 'host', 'display_name': 'Узел без привязки', 'flag': None, 'is_online': None},
@@ -128,13 +134,13 @@ def test_status_page_lists_servers_without_a_session(anonymous):
     assert response.status_code == 200
     assert 'status-map__flag--fi' in response.text
     assert 'status-map__flag--de' in response.text
-    assert 'status-map__flag--ru' not in response.text
-    assert 'Карта мира. Страны с серверами — Германия, Финляндия' in response.text
+    assert 'status-map__flag--ru' in response.text
+    assert 'Карта Европы. Страны с серверами — Германия, Россия, Финляндия' in response.text
     map_end = response.text.index('id="other-servers"')
-    country_list = response.text.index('id="servers-by-country"')
-    assert 'Анти-глушилка #1' in response.text[map_end:country_list]
-    assert 'Germany #2' in response.text[country_list:]
-    assert 'Анти-глушилка #1' in response.text
+    assert 'Дополнительные серверы' in response.text[map_end:]
+    assert 'Анти-глушилка #1' in response.text[map_end:]
+    assert 'Germany #2' not in response.text[map_end:]
+    assert 'Серверы по странам' not in response.text
     assert '1 хост в сети' in response.text
     assert 'Финляндия' in response.text
     assert 'Германия' in response.text
