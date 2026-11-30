@@ -183,6 +183,7 @@ class RemnaWaveHost:
     config_profile_uuid: str | None = None
     config_profile_inbound_uuid: str | None = None
     view_position: int = 0
+    node_uuids: list[str] = field(default_factory=list)
     # Привязка хоста к внутренним сквадам (3.4.3: `internalSquads`):
     # ALLOW_ONLY — хост виден только перечисленным сквадам, EXCLUDE — всем,
     # кроме перечисленных. Без этого нельзя сказать, чья подписка получит хост.
@@ -2188,6 +2189,7 @@ class RemnaWaveAPI:
             config_profile_uuid=inbound.get('configProfileUuid') or None,
             config_profile_inbound_uuid=inbound.get('configProfileInboundUuid') or None,
             view_position=int(data.get('viewPosition') or 0),
+            node_uuids=[str(uuid) for uuid in (data.get('nodes') or []) if uuid],
             internal_squads_mode=(data.get('internalSquads') or {}).get('mode') or None,
             internal_squad_uuids=[
                 str(squad) for squad in ((data.get('internalSquads') or {}).get('squads') or []) if squad

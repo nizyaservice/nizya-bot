@@ -35,11 +35,13 @@
        живой, до того как отдаст деньги. Цифры публичные, те же, что в боте. #}
     <section class="card card--flat">
       <div class="status-summary">
-        <span class="badge {{ 'badge--ok' if status.offline == 0 else 'badge--warn' }}">
+        <span class="badge {{ 'badge--ok' if status.online == status.total else 'badge--warn' }}">
           <span class="dot"></span>
-          {% if status.offline == 0 %}Все серверы в сети{% else %}{{ status.offline }} из {{ status.total }} вне сети{% endif %}
+          {% if status.online == status.total %}Все серверы в сети
+          {% elif status.offline %}{{ status.offline }} из {{ status.total }} вне сети
+          {% else %}Статус известен для {{ status.online }} из {{ status.total }}{% endif %}
         </span>
-        <span class="muted small">{{ status.online }} {{ status.online|plural('сервер', 'сервера', 'серверов') }} принимают подключения прямо сейчас</span>
+        <span class="muted small">{{ status.online }} {{ status.online|plural('хост в сети', 'хоста в сети', 'хостов в сети') }}</span>
         <a class="small" href="/status">Подробный статус {{ i.icon('chevron') }}</a>
       </div>
     </section>

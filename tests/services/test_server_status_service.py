@@ -2,7 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, call
 
 import pytest
 from fastapi import HTTPException
@@ -32,58 +32,74 @@ def panel_request(monkeypatch):
     return request
 
 
-def _node(name, country, *, connected, disabled=False):
+def _node(name, country, address, *, inbound, connected, disabled=False):
     return {
         'uuid': f'uuid-{country}',
         'name': name,
-        'address': '192.0.2.1',
+        'address': address,
         'countryCode': country,
         'isConnected': connected,
         'isDisabled': disabled,
+        'configProfile': {'activeInbounds': [{'uuid': inbound}]},
     }
 
 
-async def test_public_status_uses_panel_status_and_country(panel_request):
-    panel_request.return_value = {
-        'response': [
-            _node('🇷🇺 Москва', 'RU', connected=True),
-            _node('Финляндия', 'FI', connected=False),
-            _node('Германия', 'DE', connected=True, disabled=True),
-        ]
+def _host(name, *, address='public.example', inbound=None, **fields):
+    return {
+        'uuid': f'host-{name}',
+        'remark': name,
+        'address': address,
+        'inbound': {'configProfileInboundUuid': inbound},
+        **fields,
     }
+
+
+async def test_public_status_uses_subscription_names_and_panel_node_states(panel_request):
+    endpoints = {
+        '/api/nodes': [
+            _node('DDG', 'RU', '192.0.2.1', inbound='ru-inbound', connected=True),
+            _node('FI-1', 'FI', '192.0.2.2', inbound='eu-inbound', connected=False),
+            _node('DE-1', 'DE', '192.0.2.3', inbound='eu-inbound', connected=True, disabled=True),
+            _node('SE-1', 'SE', '192.0.2.4', inbound='eu-inbound', connected=True),
+        ],
+        '/api/hosts': [
+            _host('🇷🇺 Анти-глушилка #2', inbound='ru-inbound', viewPosition=2),
+            _host('🇷🇺 Анти-глушилка #1', inbound='ru-inbound', viewPosition=1),
+            _host('Финляндия', address='192.0.2.2', inbound='eu-inbound', viewPosition=3),
+            _host('Германия', address='192.0.2.2', inbound='eu-inbound', nodes=['uuid-DE'], viewPosition=4),
+            _host('Узел без привязки', inbound='missing', viewPosition=5),
+            _host('Общий инбаунд', inbound='eu-inbound', viewPosition=6),
+            _host('Скрытый хост', inbound='ru-inbound', isHidden=True),
+            _host('Выключенный хост', inbound='ru-inbound', isDisabled=True),
+        ],
+    }
+    panel_request.side_effect = lambda _method, path: {'response': endpoints[path]}
 
     status, cached = await asyncio.gather(public_catalog.public_server_status(), public_catalog.public_server_status())
 
-    panel_request.assert_awaited_once_with('GET', '/api/nodes')
+    assert panel_request.await_args_list == [call('GET', '/api/nodes'), call('GET', '/api/hosts')]
     assert status == cached
     assert status['enabled'] is True
-    assert (status['total'], status['online'], status['offline']) == (3, 1, 2)
-    assert status['servers'] == [
-        {
-            'name': '🇷🇺 Москва',
-            'display_name': 'Москва',
-            'flag': '🇷🇺',
-            'latency_ms': None,
-            'is_online': True,
-            'is_disabled': False,
-        },
-        {
-            'name': 'Финляндия',
-            'display_name': 'Финляндия',
-            'flag': '🇫🇮',
-            'latency_ms': None,
-            'is_online': False,
-            'is_disabled': False,
-        },
-        {
-            'name': 'Германия',
-            'display_name': 'Германия',
-            'flag': '🇩🇪',
-            'latency_ms': None,
-            'is_online': False,
-            'is_disabled': True,
-        },
+    assert (status['total'], status['online'], status['offline'], status['unknown']) == (6, 2, 2, 2)
+    assert [
+        (server['display_name'], server['flag'], server['is_online'], server['is_disabled'])
+        for server in status['servers']
+    ] == [
+        ('Анти-глушилка #1', '🇷🇺', True, False),
+        ('Анти-глушилка #2', '🇷🇺', True, False),
+        ('Финляндия', '🇫🇮', False, False),
+        ('Германия', '🇩🇪', False, True),
+        ('Узел без привязки', None, None, False),
+        ('Общий инбаунд', None, None, False),
     ]
+    assert status['servers'][0] == {
+        'name': '🇷🇺 Анти-глушилка #1',
+        'display_name': 'Анти-глушилка #1',
+        'flag': '🇷🇺',
+        'latency_ms': None,
+        'is_online': True,
+        'is_disabled': False,
+    }
 
 
 async def test_public_status_reports_panel_failure(panel_request):

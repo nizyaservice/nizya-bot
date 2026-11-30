@@ -4,7 +4,7 @@
 и у того, кто выбирает VPN, и у того, у кого он перестал подключаться. Просить
 ради ответа почту незачем.
 
-Бот отдаёт кэшированный список узлов Remnawave через ``/public/server-status``.
+Бот отдаёт кэшированный список хостов подписки через ``/public/server-status``.
 """
 
 from __future__ import annotations
@@ -52,6 +52,7 @@ async def server_status(
             'total': int(data.get('total') or len(servers)),
             'online_count': int(data.get('online') or 0),
             'offline_count': int(data.get('offline') or 0),
+            'unknown_count': int(data.get('unknown') or 0),
             # Недоступные — наверх: именно они и есть новость на этой странице.
             'servers': sorted(servers, key=_order),
         },
@@ -60,8 +61,9 @@ async def server_status(
 
 
 def _order(server: dict[str, Any]) -> tuple[int, str]:
-    """Сначала узлы вне сети, внутри каждой группы по имени."""
+    """Сначала хосты вне сети, затем хосты с неизвестным статусом."""
+    state_order = {False: 0, None: 1, True: 2}
     return (
-        0 if not server.get('is_online') else 1,
+        state_order.get(server.get('is_online'), 1),
         str(server.get('display_name') or server.get('name') or ''),
     )

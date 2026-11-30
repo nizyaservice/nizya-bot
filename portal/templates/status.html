@@ -8,7 +8,7 @@
 {% block content %}
 <div class="stack">
 
-  {{ pagehead('Статус серверов', 'Состояние узлов по данным панели Remnawave.', 'status') }}
+  {{ pagehead('Статус серверов', 'Имена из подписки и состояние связанных узлов по данным Remnawave.', 'status') }}
 
   {% if disabled %}
     {{ note('Сервис не публикует статус узлов.', 'info') }}
@@ -23,17 +23,20 @@
     </section>
 
   {% elif not servers %}
-    {{ note('Панель пока не вернула ни одного узла.', 'info') }}
+    {{ note('В панели пока нет хостов для публикации.', 'info') }}
 
   {% else %}
     <section class="card">
       <div class="status-summary">
-        <span class="badge {{ 'badge--ok' if offline_count == 0 else 'badge--warn' }}">
+        <span class="badge {{ 'badge--ok' if online_count == total else 'badge--warn' }}">
           <span class="dot"></span>
-          {% if offline_count == 0 %}Все {{ total }} в сети{% else %}{{ offline_count }} из {{ total }} вне сети{% endif %}
+          {% if online_count == total %}Все {{ total }} в сети
+          {% elif offline_count %}{{ offline_count }} из {{ total }} вне сети
+          {% else %}Статус известен для {{ online_count }} из {{ total }}{% endif %}
         </span>
+        {% if unknown_count %}<span class="muted small">{{ unknown_count }} без данных</span>{% endif %}
         <span class="muted small">
-          {{ online_count }} {{ online_count|plural('сервер подключён', 'сервера подключены', 'серверов подключено') }} к панели
+          {{ online_count }} {{ online_count|plural('хост в сети', 'хоста в сети', 'хостов в сети') }}
         </span>
         <a class="small" href="/status">{{ i.icon('refresh') }} Обновить</a>
       </div>
@@ -41,12 +44,13 @@
 
     <section class="servers">
       {% for server in servers %}
-        <div class="server {{ 'server--up' if server.is_online else 'server--down' }}">
+        <div class="server{% if server.is_online %} server--up{% elif server.is_online is sameas false %} server--down{% endif %}">
           {% if server.flag %}<span class="server__flag" aria-hidden="true">{{ server.flag }}</span>{% endif %}
           <span class="server__name">{{ server.display_name }}</span>
           <span class="server__state">
             {% if server.is_disabled %}отключён
             {% elif server.is_online %}в сети
+            {% elif server.is_online is none %}нет данных
             {% else %}вне сети{% endif %}
           </span>
         </div>

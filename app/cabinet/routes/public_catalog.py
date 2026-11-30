@@ -67,13 +67,13 @@ async def public_tariffs(
 
 @router.get('/server-status', summary='Статус серверов без авторизации')
 async def public_server_status() -> dict[str, Any]:
-    """Состояние узлов по данным панели Remnawave.
+    """Хосты подписки и состояние их узлов по данным Remnawave.
 
     ``enabled=false`` означает выключенную интеграцию. Код 503 означает, что
     панель временно не отдала данные.
     """
     if settings.get_server_status_mode() != 'remnawave':
-        return {'enabled': False, 'servers': [], 'total': 0, 'online': 0, 'offline': 0}
+        return {'enabled': False, 'servers': [], 'total': 0, 'online': 0, 'offline': 0, 'unknown': 0}
 
     try:
         servers = await server_status_service.get_servers()
@@ -84,12 +84,12 @@ async def public_server_status() -> dict[str, Any]:
             detail='Server status is temporarily unavailable',
         ) from error
 
-    online = sum(server.is_online for server in servers)
     return {
         'enabled': True,
         'total': len(servers),
-        'online': online,
-        'offline': len(servers) - online,
+        'online': sum(server.is_online is True for server in servers),
+        'offline': sum(server.is_online is False for server in servers),
+        'unknown': sum(server.is_online is None for server in servers),
         'servers': [
             {
                 'name': server.name,

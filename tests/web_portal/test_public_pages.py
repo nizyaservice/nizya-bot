@@ -39,13 +39,15 @@ TARIFF: dict[str, Any] = {
 
 STATUS: dict[str, Any] = {
     'enabled': True,
-    'total': 3,
+    'total': 4,
     'online': 1,
     'offline': 2,
+    'unknown': 1,
     'servers': [
-        {'name': 'ru', 'display_name': 'Москва', 'flag': '🇷🇺', 'is_online': True},
+        {'name': '🇷🇺 Анти-глушилка #1', 'display_name': 'Анти-глушилка #1', 'flag': '🇷🇺', 'is_online': True},
         {'name': 'fi', 'display_name': 'Финляндия', 'flag': '🇫🇮', 'is_online': False},
         {'name': 'de', 'display_name': 'Германия', 'flag': '🇩🇪', 'is_online': False, 'is_disabled': True},
+        {'name': 'host', 'display_name': 'Узел без привязки', 'flag': None, 'is_online': None},
     ],
 }
 
@@ -113,7 +115,7 @@ def test_the_shop_window_survives_a_silent_bot(anonymous):
 def test_a_down_server_is_not_hidden_from_the_shop_window(anonymous):
     text = anonymous(Bot()).get('/').text
 
-    assert '2 из 3 вне сети' in text
+    assert '2 из 4 вне сети' in text
 
 
 # ─── статус серверов ───
@@ -123,11 +125,13 @@ def test_status_page_lists_servers_without_a_session(anonymous):
     response = anonymous(Bot()).get('/status')
 
     assert response.status_code == 200
-    assert 'Москва' in response.text
-    assert '1 сервер подключён к панели' in response.text
+    assert 'Анти-глушилка #1' in response.text
+    assert '1 хост в сети' in response.text
     assert 'Финляндия' in response.text
     assert 'Германия' in response.text
     assert 'отключён' in response.text
+    assert 'Узел без привязки' in response.text
+    assert '1 без данных' in response.text
     assert 'Задержка' not in response.text
 
 

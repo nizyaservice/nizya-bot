@@ -384,7 +384,7 @@
   Функции: `activate_promocode` — Activate a promo code for the current user., `deactivate_discount_promocode` — Deactivate the currently active discount promo code for the current user.
 - `app/cabinet/routes/public_catalog.py` — Python-модуль
   Классы: нет
-  Функции: `public_tariffs` — Базовый прайс-лист: тарифы без ограничений по промогруппам., `public_server_status` — Состояние узлов по данным панели Remnawave.
+  Функции: `public_tariffs` — Базовый прайс-лист: тарифы без ограничений по промогруппам., `public_server_status` — Хосты подписки и состояние их узлов по данным Remnawave.
 - `app/cabinet/routes/referral.py` — Python-модуль
   Классы: нет
   Функции: `get_referral_info` — Get referral program info for current user., `get_referral_list` — Get list of invited users., `get_referral_earnings` — Get referral earnings history., `update_reward_choice` — Сохранить, что получать и куда класть дни., `get_referral_terms` — Get referral program terms.
@@ -1845,7 +1845,7 @@
   Классы: `SectionImageDefinition`
   Функции: `get_section_image_path` — Путь к файлу баннера раздела; None — файла нет., `section_file_media` — file_id, если файл уже отправляли и он не менялся, иначе сам файл., `remember_file_photo` — Запомнить file_id отправленного файла. Безопасна для любого media., `reset_file_id_cache` — Сбросить кеш file_id (тесты и ручная перезаливка)., `get_section_image_definition`, `get_section_image_setting_key`, `get_section_image_file_id` — File_id картинки раздела; при language='en' сначала ключ '<key>.en', затем база., `get_section_media_kwargs` — Короткий хелпер для хендлеров: media=... если картинка задана, иначе {}., `get_cached_section_file_id` — File_id секции из кеша (массовая загрузка всех ui_section_image.* раз в минуту)., `resolve_cached_section_file_id` — File_id с фолбэком по иерархии: 'referral.analytics' → 'referral' → алиас → None., `resolve_section_media` — Картинка раздела для автодетекта: загруженная в админку, иначе файл из репозитория., `set_tariff_image_context` — Запомнить картинку выбранного тарифа до конца обработки апдейта., `get_tariff_image_context`, `reset_tariff_image_context` — Сбросить контекст (тесты, а также экраны без выбранного тарифа)., `get_user_language_cached` — Язык юзера из users по telegram_id (кеш 5 мин). None — не нашли/группа., `invalidate_section_cache` — Сброс кеша (вызывается после загрузки/удаления картинки в админке)., `resolve_section_image_file_id` — File_id с фолбэками; при language='en' каждый ключ сперва пробуется как '<key>.en'., `set_section_image_file_id`, `delete_section_image_file_id`
 - `app/services/server_status_service.py` — Python-модуль
-  Классы: `ServerStatusEntry`, `ServerStatusError`, `ServerStatusService` (3 методов)
+  Классы: `ServerStatusEntry`, `ServerStatusError`, `ServerStatusService` (4 методов)
   Функции: нет
 - `app/services/settings_store.py` — Python-модуль
   Классы: нет
@@ -5632,7 +5632,7 @@
   Функции: `test_section_key_maps_to_a_file`, `test_english_variant_wins_for_en_users`, `test_missing_section_has_no_file`, `test_every_banner_file_is_a_real_png` — Расширение .png должно означать PNG: Telegram-то содержимое распознает,, `test_uploaded_image_wins_over_the_file`, `test_file_is_used_when_nothing_uploaded`, `test_no_media_when_there_is_neither`, `test_db_failure_leaves_the_screen_with_the_repository_file` — Сбой чтения настроек не должен уносить экран: баннер — украшение., `test_db_failure_without_a_file_leaves_no_media` — Сбой БД и нет файла — пустые kwargs, а не исключение: экран уйдёт текстом., `test_admin_screen_still_sees_the_db_failure` — Админке «Фото разделов» ошибку чтения глушить нельзя — она её предмет., `test_file_id_is_remembered_after_the_first_send`, `test_replacing_the_file_invalidates_the_cache` — Иначе после подмены картинки бот показывал бы старую до перезапуска., `test_remember_ignores_anything_that_is_not_a_file` — В media часто приходит готовый file_id — функция не должна на нём падать., `test_autodetect_falls_back_to_the_section_file` — Подпункт без своей картинки берёт баннер раздела — и из файлов тоже., `test_autodetect_prefers_uploaded`
 - `tests/services/test_server_status_service.py` — Python-модуль
   Классы: нет
-  Функции: `panel_request`, `test_public_status_uses_panel_status_and_country`, `test_public_status_reports_panel_failure`, `test_legacy_status_mode_works_from_environment_and_database`
+  Функции: `panel_request`, `test_public_status_uses_subscription_names_and_panel_node_states`, `test_public_status_reports_panel_failure`, `test_legacy_status_mode_works_from_environment_and_database`
 - `tests/services/test_settings_categories.py` — Python-модуль
   Классы: нет
   Функции: `test_setting_lands_in_expected_category`, `test_no_setting_falls_into_a_single_verb_category` — Категория из одного глагола — признак забытой привязки в CATEGORY_KEY_OVERRIDES., `test_every_setting_is_exposed_unless_explicitly_excluded` — Ни одна настройка не должна пропасть из админки молча.

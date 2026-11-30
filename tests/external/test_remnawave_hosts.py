@@ -30,6 +30,7 @@ HOST_PAYLOAD = {
     # 3.4.3: у хоста массив `tags`, поля `tag` в схеме нет.
     'tags': ['EU', 'BS'],
     'inbound': {'configProfileUuid': 'cp-1', 'configProfileInboundUuid': 'in-1'},
+    'nodes': ['n-1', 'n-2'],
 }
 
 
@@ -49,6 +50,7 @@ def test_parse_host_maps_panel_fields() -> None:
         config_profile_uuid='cp-1',
         config_profile_inbound_uuid='in-1',
         view_position=2,
+        node_uuids=['n-1', 'n-2'],
     )
 
 

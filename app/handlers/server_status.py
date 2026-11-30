@@ -86,15 +86,18 @@ def _build_status_message(
 ) -> tuple[str, int, int]:
     total_servers = len(servers)
     online_servers = [server for server in servers if server.is_online]
-    offline_servers = [server for server in servers if not server.is_online]
+    offline_servers = [server for server in servers if server.is_online is False]
+    unknown_servers = [server for server in servers if server.is_online is None]
 
     items_per_page = settings.get_server_status_items_per_page()
-    pages = _split_into_pages(online_servers, offline_servers, items_per_page)
+    pages = _split_into_pages(online_servers, offline_servers + unknown_servers, items_per_page)
 
     total_pages = max(1, len(pages))
     current_index = min(max(page - 1, 0), total_pages - 1)
 
-    current_online, current_offline = pages[current_index] if pages else ([], [])
+    current_online, current_unavailable = pages[current_index] if pages else ([], [])
+    current_offline = [server for server in current_unavailable if server.is_online is False]
+    current_unknown = [server for server in current_unavailable if server.is_online is None]
 
     lines: list[str] = [texts.t('SERVER_STATUS_TITLE', '📊 <b>Статус серверов</b>')]
 
@@ -132,6 +135,12 @@ def _build_status_message(
     if current_offline:
         lines.append(texts.t('SERVER_STATUS_UNAVAILABLE', '❌ <b>Недоступны</b>'))
         lines.extend(_format_server_lines(current_offline))
+        lines.append('')
+
+    if current_unknown:
+        unknown_label = html.escape(texts.t('SERVER_STATUS_LATENCY_UNKNOWN', 'нет данных'))
+        lines.append(f'⚪ <b>{unknown_label}</b>')
+        lines.extend(_format_server_lines(current_unknown))
         lines.append('')
 
     if total_pages > 1:
