@@ -3730,6 +3730,7 @@
 - `portal/static/img/favicon.png` — файл
 - `portal/static/img/logo.webp` — файл
 - `portal/static/img/mascot/`
+- `portal/static/img/status-map/`
 
 ##### portal/static/img/mascot
 
@@ -3745,6 +3746,14 @@
 - `portal/static/img/mascot/status.webp` — файл
 - `portal/static/img/mascot/subscription.webp` — файл
 - `portal/static/img/mascot/tariffs.webp` — файл
+
+##### portal/static/img/status-map
+
+- `portal/static/img/status-map/LICENSE.flag-icons.txt` — файл
+- `portal/static/img/status-map/countries.json` — файл
+- `portal/static/img/status-map/flags.css` — файл
+- `portal/static/img/status-map/flags.webp` — файл
+- `portal/static/img/status-map/outlines.webp` — файл
 
 ### portal/templates
 
@@ -3783,6 +3792,9 @@
 - `portal/tools/make_logo.py` — Python-модуль
   Классы: нет
   Функции: `round_mark` — Круглая метка в фирменном кольце, углы прозрачные — ложится на любой фон., `square_icon` — Непрозрачный квадрат на фирменном фоне., `main`
+- `portal/tools/make_status_map.py` — Python-модуль
+  Классы: нет
+  Функции: `equal_earth` — Проекция Equal Earth, https://proj.org/en/stable/operations/projections/eqearth.html., `project`, `bounds`, `flag_patch`, `write_atlas` — Уложить фрагменты рядами и связать координаты карты и атласа через CSS., `build`
 
 ## scripts
 

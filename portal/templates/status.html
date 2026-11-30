@@ -4,6 +4,22 @@
 {% block title %}Статус серверов — {{ brand_name }}{% endblock %}
 {% block description %}Состояние серверов {{ brand_name }} по данным панели Remnawave.{% endblock %}
 {% block page_class %}page--wide{% endblock %}
+{% block styles %}
+  {% if countries %}<link rel="stylesheet" href="/static/img/status-map/flags.css">{% endif %}
+{% endblock %}
+
+{% macro server_card(server) %}
+  <div class="server{% if server.is_online %} server--up{% elif server.is_online is sameas false %} server--down{% endif %}">
+    {% if server.flag %}<span class="server__flag" aria-hidden="true">{{ server.flag }}</span>{% endif %}
+    <span class="server__name">{{ server.display_name or server.name }}</span>
+    <span class="server__state">
+      {% if server.is_disabled %}отключён
+      {% elif server.is_online %}в сети
+      {% elif server.is_online is none %}нет данных
+      {% else %}вне сети{% endif %}
+    </span>
+  </div>
+{% endmacro %}
 
 {% block content %}
 <div class="stack">
@@ -22,40 +38,64 @@
       {% endcall %}
     </section>
 
-  {% elif not servers %}
-    {{ note('В панели пока нет хостов для публикации.', 'info') }}
-
   {% else %}
-    <section class="card">
-      <div class="status-summary">
-        <span class="badge {{ 'badge--ok' if online_count == total else 'badge--warn' }}">
-          <span class="dot"></span>
-          {% if online_count == total %}Все {{ total }} в сети
-          {% elif offline_count %}{{ offline_count }} из {{ total }} вне сети
-          {% else %}Статус известен для {{ online_count }} из {{ total }}{% endif %}
-        </span>
-        {% if unknown_count %}<span class="muted small">{{ unknown_count }} без данных</span>{% endif %}
-        <span class="muted small">
-          {{ online_count }} {{ online_count|plural('хост в сети', 'хоста в сети', 'хостов в сети') }}
-        </span>
-        <a class="small" href="/status">{{ i.icon('refresh') }} Обновить</a>
+    <section class="card status-card">
+      {% if total %}
+        <div class="status-summary">
+          <span class="badge {{ 'badge--ok' if online_count == total else 'badge--warn' }}">
+            <span class="dot"></span>
+            {% if online_count == total %}Все {{ total }} в сети
+            {% elif offline_count %}{{ offline_count }} из {{ total }} вне сети
+            {% else %}Статус известен для {{ online_count }} из {{ total }}{% endif %}
+          </span>
+          {% if unknown_count %}<span class="muted small">{{ unknown_count }} без данных</span>{% endif %}
+          <span class="muted small">
+            {{ online_count }} {{ online_count|plural('хост в сети', 'хоста в сети', 'хостов в сети') }}
+          </span>
+          <a class="small" href="/status">{{ i.icon('refresh') }} Обновить</a>
+        </div>
+      {% endif %}
+
+      <div class="status-map">
+        {% for (code, name), hosts in countries %}
+          <span class="status-map__flag status-map__flag--{{ code }}" aria-hidden="true"></span>
+        {% endfor %}
+        <img class="status-map__outlines" src="/static/img/status-map/outlines.webp" width="2160" height="1080"
+             alt="Карта мира{% if countries %}. Страны с серверами — {% for (code, name), hosts in countries %}{{ name }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}">
       </div>
     </section>
 
-    <section class="servers">
-      {% for server in servers %}
-        <div class="server{% if server.is_online %} server--up{% elif server.is_online is sameas false %} server--down{% endif %}">
-          {% if server.flag %}<span class="server__flag" aria-hidden="true">{{ server.flag }}</span>{% endif %}
-          <span class="server__name">{{ server.display_name }}</span>
-          <span class="server__state">
-            {% if server.is_disabled %}отключён
-            {% elif server.is_online %}в сети
-            {% elif server.is_online is none %}нет данных
-            {% else %}вне сети{% endif %}
-          </span>
+    {% if other_servers %}
+      <section class="status-section" aria-labelledby="other-servers">
+        <h2 id="other-servers">Другие направления</h2>
+        <div class="servers">
+          {% for server in other_servers %}{{ server_card(server) }}{% endfor %}
         </div>
-      {% endfor %}
-    </section>
+      </section>
+    {% endif %}
+
+    {% if countries %}
+      <section class="status-section" aria-labelledby="servers-by-country">
+        <h2 id="servers-by-country">Серверы по странам</h2>
+        <div class="status-countries">
+          {% for (code, name), hosts in countries %}
+            <details class="status-country">
+              <summary>
+                {{ name }}
+                <span class="muted small">{{ hosts|length }} {{ hosts|length|plural('хост', 'хоста', 'хостов') }}</span>
+              </summary>
+              <div class="status-country__servers">
+                {% for server in hosts %}{{ server_card(server) }}{% endfor %}
+              </div>
+            </details>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+    {% if not countries and not other_servers %}
+      {{ note('В панели пока нет хостов для публикации.', 'info') }}
+    {% endif %}
   {% endif %}
 
 </div>

@@ -1097,6 +1097,11 @@ body:has(.tabbar) .page {
 
 /* ─────────────────────── статус серверов ─────────────────────── */
 
+.status-card {
+  display: grid;
+  gap: 16px;
+}
+
 .status-summary {
   display: flex;
   flex-wrap: wrap;
@@ -1104,10 +1109,62 @@ body:has(.tabbar) .page {
   gap: 10px 20px;
 }
 
-.servers {
+.status-map {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.status-map__flag {
+  position: absolute;
+  background-repeat: no-repeat;
+}
+
+.status-map__outlines {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.status-section {
   display: grid;
+  gap: 12px;
+}
+
+.status-section h2 {
+  font-size: 18px;
+}
+
+.servers,
+.status-countries {
+  display: grid;
+  align-items: start;
   gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+}
+
+.status-country {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+.status-country > summary {
+  padding: 12px 15px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.status-country > summary span {
+  margin-inline-start: 5px;
+  font-weight: 400;
+}
+
+.status-country__servers {
+  display: grid;
+  gap: 8px;
+  padding: 0 8px 8px;
 }
 
 .server {
