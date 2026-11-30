@@ -152,6 +152,12 @@ services:
     environment:
       TZ: 'Europe/Moscow'
       SUBSCRIPTION_URL: '${XRAY_CHECKER_SUBSCRIPTION_URL:-}'
+      # Панель возвращает 502 на стандартный UA «Xray-Checker». Для Happ/3.5.0
+      # она отдаёт JSON, который чекер распознаёт автоматически.
+      SUBSCRIPTION_USER_AGENT: '${XRAY_CHECKER_USER_AGENT:-Happ/3.5.0}'
+      # При явном UA чекер использует эти заголовки для постоянного HWID
+      # устройства служебного пользователя.
+      SUBSCRIPTION_HEADERS: 'x-hwid: nizya-xray-checker,x-device-os: Linux,x-ver-os: 1,x-device-model: xray-checker'
       PROXY_CHECK_INTERVAL: '${XRAY_CHECKER_CHECK_INTERVAL:-30}'
       # status — запрос к generate_204: легче, чем узнавать внешний IP.
       PROXY_CHECK_METHOD: 'status'
