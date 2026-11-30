@@ -9,19 +9,14 @@ from __future__ import annotations
 
 import pytest
 
-from app.database.crud.user import get_users_count, get_users_list
-from tests.crud.test_users_list_filter_sort_matrix import FILTERS, SORTS, TABLES, _seed
+from tests.crud.test_users_list_filter_sort_matrix import FILTERS, TABLES, _check_filter_queries
 from tests.fixtures.postgres_db import postgres_session
 
 
 pytestmark = pytest.mark.postgres
 
 
-@pytest.mark.parametrize('sort', SORTS)
 @pytest.mark.parametrize('filter_name', list(FILTERS))
-async def test_every_filter_works_with_every_sort(postgres_database: str, filter_name: str, sort: str) -> None:
-    async with postgres_session(postgres_database, list(TABLES)) as db:
-        await _seed(db)
-        params = {**FILTERS[filter_name], sort: True}
-        await get_users_list(db, **params)
-        await get_users_count(db, **{k: v for k, v in params.items() if k != sort})
+async def test_every_filter_works_with_every_sort(postgres_database: str, filter_name: str) -> None:
+    async with postgres_session(postgres_database, TABLES) as db:
+        await _check_filter_queries(db, filter_name)

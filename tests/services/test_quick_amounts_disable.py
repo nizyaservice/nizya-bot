@@ -12,14 +12,6 @@ from app.services.payment_method_config_service import (
 )
 
 
-def test_normalize_keeps_explicit_empty_list_as_disabled():
-    assert normalize_quick_amounts([]) == []
-
-
-def test_normalize_none_means_defaults():
-    assert normalize_quick_amounts(None) is None
-
-
 def test_normalize_dedup_and_sort_unchanged():
     assert normalize_quick_amounts([50000, 10000, 10000]) == [10000, 50000]
 

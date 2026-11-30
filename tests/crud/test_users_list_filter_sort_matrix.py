@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.crud.user import get_users_count, get_users_list
 from app.database.models import (
@@ -104,7 +105,7 @@ def _subscription(user: User, suffix: str, **extra) -> Subscription:
     )
 
 
-async def _seed(db) -> None:
+async def _check_filter_queries(db: AsyncSession, filter_name: str) -> None:
     nick = _user(1, 'nick', email='nick@mail.com', remnawave_id=7001)
     other = _user(2, 'other')
     db.add_all([nick, other])
@@ -112,15 +113,20 @@ async def _seed(db) -> None:
     db.add_all([_subscription(nick, 'a'), _subscription(other, 'b')])
     await db.commit()
 
+    filters = FILTERS[filter_name]
+    await get_users_count(db, **filters)
+    for sort in SORTS:
+        try:
+            await get_users_list(db, **{**filters, sort: True})
+        except Exception as error:
+            error.add_note(f'Фильтр {filter_name}, сортировка {sort}')
+            raise
 
-@pytest.mark.parametrize('sort', SORTS)
+
 @pytest.mark.parametrize('filter_name', list(FILTERS))
-async def test_every_filter_works_with_every_sort(monkeypatch: pytest.MonkeyPatch, filter_name: str, sort: str) -> None:
+async def test_every_filter_works_with_every_sort(monkeypatch: pytest.MonkeyPatch, filter_name: str) -> None:
     async with memory_session(monkeypatch, TABLES) as db:
-        await _seed(db)
-        params = {**FILTERS[filter_name], sort: True}
-        await get_users_list(db, **params)
-        await get_users_count(db, **{k: v for k, v in params.items() if k != sort})
+        await _check_filter_queries(db, filter_name)
 
 
 async def test_sorting_never_duplicates_a_user_with_several_subscriptions(

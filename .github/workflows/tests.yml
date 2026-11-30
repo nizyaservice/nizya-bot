@@ -66,9 +66,9 @@ jobs:
       - name: Sync dependencies (locked)
         run: uv sync --frozen --group dev
 
-      # Отдельным шагом и первыми: если инфраструктура PostgreSQL сломалась,
-      # это должно быть видно сразу, а не утонуть в общем прогоне.
+      # На PostgreSQL 18 эти тесты уже входят в полный набор.
       - name: Run PostgreSQL tests
+        if: ${{ !matrix.full_suite }}
         run: uv run pytest -m postgres -q
 
       - name: Run full test suite

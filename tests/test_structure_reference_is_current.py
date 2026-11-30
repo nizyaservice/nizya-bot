@@ -1,47 +1,10 @@
-"""docs/project_structure_reference.md обязан совпадать с кодом.
-
-Документ вели руками, и он отстал незаметно: 191 модуль из 669, ни одного из
-27 платёжных миксинов, «103 метода» у класса с 393 методами и пять записей про
-файлы, которых давно нет. Справка, которой верят и которая врёт, вреднее её
-отсутствия — а заметить расхождение глазами в трёх тысячах строк невозможно.
-
-Теперь документ собирается генератором, и эта проверка следит, чтобы его не
-забыли пересобрать.
-"""
+"""Правила формирования индекса структуры. Актуальность файла проверяет Lint."""
 
 from __future__ import annotations
 
 from pathlib import Path, PureWindowsPath
 
-import pytest
-
-from scripts.generate_structure_reference import OUTPUT, REPO_ROOT, build, render_entries, tracked_paths
-
-
-REBUILD_HINT = 'выполните `make docs-structure` и закоммитьте результат'
-
-
-def test_document_matches_the_code() -> None:
-    assert OUTPUT.exists(), f'{OUTPUT.name} отсутствует — {REBUILD_HINT}'
-
-    expected = build()
-    actual = OUTPUT.read_text(encoding='utf-8')
-
-    if actual == expected:
-        return
-
-    expected_lines = expected.splitlines()
-    actual_lines = actual.splitlines()
-    first_diff = next(
-        (i for i, (a, b) in enumerate(zip(actual_lines, expected_lines, strict=False)) if a != b),
-        min(len(actual_lines), len(expected_lines)),
-    )
-    pytest.fail(
-        f'{OUTPUT.name} разошёлся с кодом — {REBUILD_HINT}.\n'
-        f'Первое расхождение на строке {first_diff + 1}:\n'
-        f'  в документе: {actual_lines[first_diff] if first_diff < len(actual_lines) else "(конец файла)"}\n'
-        f'  ожидается:   {expected_lines[first_diff] if first_diff < len(expected_lines) else "(конец файла)"}'
-    )
+from scripts.generate_structure_reference import OUTPUT, REPO_ROOT, render, render_entries, tracked_paths
 
 
 def test_only_tracked_files_are_listed() -> None:
@@ -68,8 +31,10 @@ def test_only_tracked_files_are_listed() -> None:
 
 
 def test_generator_is_deterministic() -> None:
-    """Два запуска подряд дают один и тот же текст."""
-    assert build() == build()
+    """Порядок входных путей не меняет содержимое индекса."""
+    paths = [Path('Zeta.md'), Path('docs/setup.md'), Path('docs/guide/intro.md'), Path('alpha.md')]
+
+    assert render(paths) == render(paths[::-1])
 
 
 def test_payment_mixins_are_documented() -> None:
