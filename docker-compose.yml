@@ -73,6 +73,9 @@ services:
 
       TZ: 'Europe/Moscow'
       LOCALES_PATH: '${LOCALES_PATH:-/app/locales}'
+      # Метрики статуса серверов отдаёт соседний контейнер xray-checker. Явное
+      # значение из .env главнее; пустое (как в шаблоне) заменяется на соседа.
+      SERVER_STATUS_METRICS_URL: '${SERVER_STATUS_METRICS_URL:-http://xray-checker:2112/metrics}'
     volumes:
       # Логи
       - ./logs:/app/logs:rw
@@ -134,6 +137,28 @@ services:
       - watchdog_state:/state:rw
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
+    networks:
+      - bot_network
+
+  # Статус серверов для портала и бота (SERVER_STATUS_MODE=xray): чекер берёт
+  # узлы из ссылки подписки служебного пользователя панели, гоняет через каждый
+  # короткий запрос и отдаёт результат метриками Prometheus. Портов наружу нет —
+  # метрики читает только бот по внутренней сети, поэтому без Basic Auth.
+  # Без env_file по той же причине, что и у watchdog: секреты бота ему ни к чему.
+  xray-checker:
+    image: kutovoys/xray-checker:v1.3.1
+    container_name: remnawave_bot_xray_checker
+    restart: unless-stopped
+    environment:
+      TZ: 'Europe/Moscow'
+      SUBSCRIPTION_URL: '${XRAY_CHECKER_SUBSCRIPTION_URL:-}'
+      PROXY_CHECK_INTERVAL: '${XRAY_CHECKER_CHECK_INTERVAL:-30}'
+      # status — запрос к generate_204: легче, чем узнавать внешний IP.
+      PROXY_CHECK_METHOD: 'status'
+      # Таймаут короче интервала, иначе зависший узел задерживает следующий круг.
+      PROXY_TIMEOUT: '${XRAY_CHECKER_TIMEOUT:-15}'
+      METRICS_PROTECTED: 'false'
+      LOG_LEVEL: 'warn'
     networks:
       - bot_network
 
