@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -89,6 +90,25 @@ def rubles(value: Any) -> str:
     return f'{sign}{grouped}{tail} ₽'
 
 
+def wallet(value: Any) -> str:
+    """Кошелёк человека: всегда с копейками, дробная часть — вниз.
+
+    От ``rubles`` отличается тем, что копейки печатаются всегда. У цены ровное
+    «300 ₽» читается легче, а баланс так показывать нельзя: 139,50 ₽
+    превращались в «139 ₽», и человек не понимал, почему денег вроде хватает,
+    а покупка не проходит. Правило то же, что в боте — ``format_balance``.
+    """
+    try:
+        kopeks = math.floor(float(value or 0))
+    except (TypeError, ValueError):
+        return '—'
+
+    sign = '−' if kopeks < 0 else ''
+    whole, fraction = divmod(abs(kopeks), 100)
+    grouped = f'{whole:,}'.replace(',', ' ')
+    return f'{sign}{grouped},{fraction:02d} ₽'
+
+
 def spendable(source: Any) -> int:
     """Сколько человек может заплатить, в копейках.
 
@@ -156,22 +176,25 @@ def plural(count: Any, one: str, few: str, many: str) -> str:
 
 
 def points(value: Any) -> str:
-    """Количество бонусных баллов со словом: «49 баллов», «48,98 балла».
+    """Количество бонусных баллов со словом: «49,00 балла», «48,98 балла».
 
     Балл стоит половину рубля (курс задан в боте, ``app/utils/bonus_points.py``),
     поэтому количество и стоимость — разные числа: без слова рядом с суммой
     количество читалось бы как ещё одни рубли.
+
+    Два знака печатаются всегда, как у денежного баланса (решение владельца,
+    28.11.2026), и сотые отбрасываются вниз. При дробном числе русский требует
+    родительного падежа единственного числа, поэтому слово всегда «балла» —
+    склонять больше нечего.
     """
     try:
-        amount = float(value or 0)
+        hundredths = math.floor(float(value or 0) * 100)
     except (TypeError, ValueError):
         return '—'
 
-    if amount == int(amount):
-        whole = int(amount)
-        return f'{whole} {plural(whole, "балл", "балла", "баллов")}'
-
-    return f'{amount:.2f}'.rstrip('0').rstrip('.').replace('.', ',') + ' балла'
+    sign = '−' if hundredths < 0 else ''
+    whole, fraction = divmod(abs(hundredths), 100)
+    return f'{sign}{whole},{fraction:02d} балла'
 
 
 _templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -179,6 +202,7 @@ _templates.env.filters['moment'] = format_moment
 _templates.env.filters['status'] = status_label
 _templates.env.filters['status_tone'] = status_tone
 _templates.env.filters['rubles'] = rubles
+_templates.env.filters['wallet'] = wallet
 _templates.env.filters['spendable'] = spendable
 _templates.env.filters['fill'] = fill_class
 _templates.env.filters['plural'] = plural

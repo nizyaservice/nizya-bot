@@ -36,7 +36,7 @@ from app.services.subscription_service import SubscriptionService
 from app.services.tariff_switch_policy import remaining_days_for_switch, should_reset_used_traffic
 from app.services.user_cart_service import user_cart_service
 from app.utils.decorators import error_handler
-from app.utils.formatting import format_period, format_price_kopeks, format_traffic
+from app.utils.formatting import format_balance_kopeks, format_period, format_price_kopeks, format_traffic
 from app.utils.legacy_subscription import is_legacy_subscription as _legacy_subscription
 from app.utils.photo_message import edit_or_answer_photo
 from app.utils.promo_offer import get_user_active_promo_discount_percent
@@ -828,7 +828,7 @@ async def format_custom_tariff_preview(
     text += texts.t(
         'TARIFF_PURCHASE_TOTAL_AND_BALANCE',
         '\n<b>💰 Итого: {total}</b>\n\n💳 Ваш баланс: {balance}',
-    ).format(total=format_price_kopeks(total_price), balance=format_price_kopeks(user_balance))
+    ).format(total=format_balance_kopeks(total_price), balance=format_balance_kopeks(user_balance))
 
     if user_balance < total_price:
         missing = total_price - user_balance
@@ -837,7 +837,7 @@ async def format_custom_tariff_preview(
         )
     else:
         text += texts.t('TARIFF_PURCHASE_AFTER_PAYMENT_LINE', '\nПосле оплаты: {amount}').format(
-            amount=format_price_kopeks(user_balance - total_price)
+            amount=format_balance_kopeks(user_balance - total_price)
         )
 
     return text
@@ -1017,7 +1017,7 @@ async def _proceed_with_selected_tariff(
                     devices=tariff.device_limit,
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                 ),
                 reply_markup=get_daily_tariff_confirm_keyboard(
                     tariff_id, db_user.language, back_callback=back_callback
@@ -1067,7 +1067,7 @@ async def _proceed_with_selected_tariff(
                     name=html.escape(tariff.name),
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     missing=format_price_kopeks(missing),
                 )
                 + texts.t(
@@ -1764,8 +1764,8 @@ async def select_tariff_period(
                 period=format_period(period),
                 discount=discount_text,
                 total=format_price_kopeks(final_price),
-                balance=format_price_kopeks(user_balance),
-                after=format_price_kopeks(user_balance - final_price),
+                balance=format_balance_kopeks(user_balance),
+                after=format_balance_kopeks(user_balance - final_price),
             ),
             reply_markup=get_tariff_confirm_keyboard(tariff_id, period, db_user.language),
             parse_mode='HTML',
@@ -1806,7 +1806,7 @@ async def select_tariff_period(
                 name=html.escape(tariff.name),
                 period=format_period(period),
                 price=format_price_kopeks(final_price),
-                balance=format_price_kopeks(user_balance),
+                balance=format_balance_kopeks(user_balance),
                 missing=format_price_kopeks(missing),
             )
             + texts.t(
@@ -2993,8 +2993,8 @@ async def select_tariff_extend_period(
                 period=format_period(period),
                 discount=discount_text,
                 total=format_price_kopeks(final_price),
-                balance=format_price_kopeks(user_balance),
-                after=format_price_kopeks(user_balance - final_price),
+                balance=format_balance_kopeks(user_balance),
+                after=format_balance_kopeks(user_balance - final_price),
             ),
             reply_markup=get_tariff_extend_confirm_keyboard(subscription.id, tariff_id, period, db_user.language),
             parse_mode='HTML',
@@ -3034,7 +3034,7 @@ async def select_tariff_extend_period(
                 name=html.escape(tariff.name),
                 period=format_period(period),
                 price=format_price_kopeks(final_price),
-                balance=format_price_kopeks(user_balance),
+                balance=format_balance_kopeks(user_balance),
                 missing=format_price_kopeks(missing),
             )
             + texts.t(
@@ -3691,7 +3691,7 @@ async def select_tariff_switch(
                     devices=tariff.device_limit,
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     warning=days_warning,
                 ),
                 reply_markup=InlineKeyboardMarkup(
@@ -3722,7 +3722,7 @@ async def select_tariff_switch(
                     name=html.escape(tariff.name),
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     missing=format_price_kopeks(missing),
                 )
                 + days_warning,
@@ -3849,8 +3849,8 @@ async def select_tariff_switch_period(
                 time_info=time_info,
                 discount=discount_text,
                 total=format_price_kopeks(final_price),
-                balance=format_price_kopeks(user_balance),
-                after=format_price_kopeks(user_balance - final_price),
+                balance=format_balance_kopeks(user_balance),
+                after=format_balance_kopeks(user_balance - final_price),
             ),
             reply_markup=get_tariff_switch_confirm_keyboard(tariff_id, period, db_user.language),
             parse_mode='HTML',
@@ -3870,7 +3870,7 @@ async def select_tariff_switch_period(
                 name=html.escape(tariff.name),
                 period=format_period(period),
                 price=format_price_kopeks(final_price),
-                balance=format_price_kopeks(user_balance),
+                balance=format_balance_kopeks(user_balance),
                 missing=format_price_kopeks(missing),
             ),
             reply_markup=get_tariff_switch_insufficient_balance_keyboard(tariff_id, period, db_user.language),
@@ -4889,7 +4889,7 @@ async def preview_instant_switch(
                     devices=new_tariff.device_limit,
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     warning=daily_warning,
                 ),
                 reply_markup=get_instant_switch_confirm_keyboard(tariff_id, db_user.language),
@@ -4910,7 +4910,7 @@ async def preview_instant_switch(
                     name=html.escape(new_tariff.name),
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     missing=format_price_kopeks(missing),
                 )
                 + daily_warning,
@@ -4954,8 +4954,8 @@ async def preview_instant_switch(
                     devices=new_tariff.device_limit,
                     days=remaining_days,
                     cost=format_price_kopeks(upgrade_cost),
-                    balance=format_price_kopeks(user_balance),
-                    after=format_price_kopeks(user_balance - upgrade_cost),
+                    balance=format_balance_kopeks(user_balance),
+                    after=format_balance_kopeks(user_balance - upgrade_cost),
                 ),
                 reply_markup=get_instant_switch_confirm_keyboard(tariff_id, db_user.language),
                 parse_mode='HTML',
@@ -4973,7 +4973,7 @@ async def preview_instant_switch(
                 ).format(
                     name=html.escape(new_tariff.name),
                     cost=format_price_kopeks(upgrade_cost),
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     missing=format_price_kopeks(missing),
                 ),
                 reply_markup=get_instant_switch_insufficient_balance_keyboard(tariff_id, db_user.language),
@@ -5570,7 +5570,7 @@ async def return_to_saved_tariff_cart(
                 ).format(
                     name=html.escape(tariff.name),
                     price=format_price_kopeks(total_price),
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     missing=format_price_kopeks(missing),
                 ),
                 reply_markup=get_daily_tariff_insufficient_balance_keyboard(tariff_id, db_user.language),
@@ -5597,7 +5597,7 @@ async def return_to_saved_tariff_cart(
                     name=html.escape(tariff.name),
                     period=format_period(period),
                     price=format_price_kopeks(total_price),
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     missing=format_price_kopeks(missing),
                 ),
                 reply_markup=get_tariff_extend_insufficient_balance_keyboard(
@@ -5624,7 +5624,7 @@ async def return_to_saved_tariff_cart(
                     name=html.escape(tariff.name),
                     period=format_period(period),
                     price=format_price_kopeks(total_price),
-                    balance=format_price_kopeks(user_balance),
+                    balance=format_balance_kopeks(user_balance),
                     missing=format_price_kopeks(missing),
                 ),
                 reply_markup=get_tariff_insufficient_balance_keyboard(
@@ -5673,8 +5673,8 @@ async def return_to_saved_tariff_cart(
                 traffic=traffic,
                 devices=tariff.device_limit,
                 price=format_price_kopeks(daily_price),
-                balance=format_price_kopeks(user_balance),
-                after=format_price_kopeks(user_balance - daily_price),
+                balance=format_balance_kopeks(user_balance),
+                after=format_balance_kopeks(user_balance - daily_price),
             ),
             reply_markup=get_daily_tariff_confirm_keyboard(tariff_id, db_user.language),
             parse_mode='HTML',
@@ -5711,8 +5711,8 @@ async def return_to_saved_tariff_cart(
                 period=format_period(period),
                 discount=discount_text,
                 total=format_price_kopeks(total_price),
-                balance=format_price_kopeks(user_balance),
-                after=format_price_kopeks(user_balance - total_price),
+                balance=format_balance_kopeks(user_balance),
+                after=format_balance_kopeks(user_balance - total_price),
             ),
             reply_markup=InlineKeyboardMarkup(
                 inline_keyboard=[
@@ -5760,8 +5760,8 @@ async def return_to_saved_tariff_cart(
                 period=format_period(period),
                 discount=discount_text,
                 total=format_price_kopeks(total_price),
-                balance=format_price_kopeks(user_balance),
-                after=format_price_kopeks(user_balance - total_price),
+                balance=format_balance_kopeks(user_balance),
+                after=format_balance_kopeks(user_balance - total_price),
             ),
             reply_markup=get_tariff_confirm_keyboard(tariff_id, period, db_user.language),
             parse_mode='HTML',

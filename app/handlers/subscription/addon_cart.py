@@ -45,7 +45,7 @@ async def resume_addon_cart_from_button(
             ('❌ Все еще недостаточно средств\n\nТребуется: {required}\nУ вас: {balance}\nНе хватает: {missing}'),
         ).format(
             required=texts.format_price(price, round_kopeks=False),
-            balance=texts.format_price(db_user.available_balance_kopeks, round_kopeks=False),
+            balance=texts.format_balance(db_user.available_balance_kopeks),
             missing=texts.format_price(missing, round_kopeks=False),
         )
         await callback.message.edit_text(

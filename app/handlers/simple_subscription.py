@@ -188,7 +188,7 @@ async def start_simple_subscription_purchase(
             f'🌍 Сервер: {server_label}',
             '',
             f'💰 Стоимость: {settings.format_price(price_kopeks)}',
-            f'💳 Ваш баланс: {settings.format_price(user_available_kopeks)}',
+            f'💳 Ваш баланс: {settings.format_balance(user_available_kopeks)}',
             '',
         ]
     )
@@ -591,7 +591,7 @@ async def handle_simple_subscription_pay_with_balance(
                 f'🌍 Сервер: {server_label}',
                 '',
                 f'💰 Списано с баланса: {settings.format_price(price_kopeks)}',
-                f'💳 Ваш баланс: {settings.format_price(db_user.balance_kopeks)}',
+                f'💳 Ваш баланс: {settings.format_balance(db_user.balance_kopeks)}',
                 '',
                 "🔗 Для подключения перейдите в раздел 'Подключиться'",
             ]
@@ -2353,7 +2353,7 @@ async def confirm_simple_subscription_purchase(
                 f'🌍 Сервер: {server_label}',
                 '',
                 f'💰 Списано с баланса: {settings.format_price(price_kopeks)}',
-                f'💳 Ваш баланс: {settings.format_price(db_user.balance_kopeks)}',
+                f'💳 Ваш баланс: {settings.format_balance(db_user.balance_kopeks)}',
                 '',
                 "🔗 Для подключения перейдите в раздел 'Подключиться'",
             ]

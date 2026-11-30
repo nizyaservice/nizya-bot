@@ -1080,7 +1080,7 @@ async def show_user_transactions(callback: types.CallbackQuery, db_user: User, d
     user_link = user_html_link(user)
     user_id_display = user.telegram_id or user.email or f'#{user.id}'
     text += f'👤 {user_link} (ID: <code>{user_id_display}</code>)\n'
-    text += f'💰 Текущий баланс: {settings.format_price(user.balance_kopeks)}\n\n'
+    text += f'💰 Текущий баланс: {settings.format_balance(user.balance_kopeks)}\n\n'
 
     if transactions:
         text += '<b>Последние транзакции:</b>\n\n'
@@ -1294,7 +1294,7 @@ async def show_user_management(callback: types.CallbackQuery, db_user: User, db:
             username=username_display,
             status=status_text,
             language=user.language,
-            balance=settings.format_price(user.balance_kopeks),
+            balance=settings.format_balance(user.balance_kopeks),
             transactions=profile['transactions_count'],
             registration=format_datetime(user.created_at),
             last_activity=last_activity,
@@ -2924,7 +2924,7 @@ async def show_user_statistics(callback: types.CallbackQuery, db_user: User, db:
 
     text += '<b>Основная информация:</b>\n'
     text += f'• Дней с регистрации: {profile["registration_days"]}\n'
-    text += f'• Баланс: {settings.format_price(user.balance_kopeks)}\n'
+    text += f'• Баланс: {settings.format_balance(user.balance_kopeks)}\n'
     text += f'• Транзакций: {profile["transactions_count"]}\n'
     text += f'• Язык: {user.language}\n\n'
 
@@ -5011,7 +5011,7 @@ async def admin_buy_subscription(callback: types.CallbackQuery, db_user: User, d
     target_user_link = user_html_link(target_user)
     target_user_id_display = target_user.telegram_id or target_user.email or f'#{target_user.id}'
     text += f'👤 {target_user_link} (ID: {target_user_id_display})\n'
-    text += f'💰 Баланс пользователя: {settings.format_price(target_user.balance_kopeks)}\n\n'
+    text += f'💰 Баланс пользователя: {settings.format_balance(target_user.balance_kopeks)}\n\n'
     traffic_text = 'Безлимит' if (subscription.traffic_limit_gb or 0) <= 0 else f'{subscription.traffic_limit_gb} ГБ'
     devices_limit = subscription.device_limit
     if devices_limit is None:
@@ -5084,7 +5084,7 @@ async def admin_buy_subscription_confirm(callback: types.CallbackQuery, db_user:
         await callback.message.edit_text(
             f'❌ Недостаточно средств на балансе пользователя\n\n'
             f'💰 Доступно у пользователя: '
-            f'{settings.format_price(target_user.available_balance_kopeks, round_kopeks=False)}\n'
+            f'{settings.format_balance(target_user.available_balance_kopeks)}\n'
             f'💳 Стоимость подписки: {settings.format_price(price_kopeks, round_kopeks=False)}\n'
             f'📉 Не хватает: {settings.format_price(missing_kopeks, round_kopeks=False)}\n\n'
             f'Пополните баланс пользователя перед покупкой.',
@@ -5107,7 +5107,7 @@ async def admin_buy_subscription_confirm(callback: types.CallbackQuery, db_user:
     text += f'👤 {target_user_link} (ID: {target_user_id_display})\n'
     text += f'📅 Период подписки: {period_days} дней\n'
     text += f'💰 Стоимость: {settings.format_price(price_kopeks)}\n'
-    text += f'💰 Баланс пользователя: {settings.format_price(target_user.balance_kopeks)}\n\n'
+    text += f'💰 Баланс пользователя: {settings.format_balance(target_user.balance_kopeks)}\n\n'
     traffic_text = 'Безлимит' if (subscription.traffic_limit_gb or 0) <= 0 else f'{subscription.traffic_limit_gb} ГБ'
     devices_limit = subscription.device_limit
     if devices_limit is None:
@@ -5391,7 +5391,7 @@ async def admin_buy_tariff(callback: types.CallbackQuery, db_user: User, db: Asy
     target_user_id_display = target_user.telegram_id or target_user.email or f'#{target_user.id}'
     text = '💳 <b>Покупка тарифа для пользователя</b>\n\n'
     text += f'👤 {target_user_link} (ID: {target_user_id_display})\n'
-    text += f'💰 Баланс: {settings.format_price(target_user.balance_kopeks)}\n\n'
+    text += f'💰 Баланс: {settings.format_balance(target_user.balance_kopeks)}\n\n'
     text += '📦 <b>Выберите тариф:</b>\n\n'
 
     for tariff in tariffs:
@@ -5449,7 +5449,7 @@ async def admin_buy_tariff_period(callback: types.CallbackQuery, db_user: User, 
 
     text = '💳 <b>Покупка тарифа для пользователя</b>\n\n'
     text += f'👤 {target_user_link} (ID: {target_user_id_display})\n'
-    text += f'💰 Баланс: {settings.format_price(target_user.balance_kopeks)}\n\n'
+    text += f'💰 Баланс: {settings.format_balance(target_user.balance_kopeks)}\n\n'
     text += f'📦 <b>Тариф: {html.escape(tariff.name)}</b>\n'
     text += f'📊 Трафик: {traffic}\n'
     text += f'📱 Устройств: {Texts.format_device_limit(tariff.device_limit)}\n'
@@ -5510,7 +5510,7 @@ async def admin_buy_tariff_confirm(callback: types.CallbackQuery, db_user: User,
         missing = price_kopeks - target_user.available_balance_kopeks
         await callback.message.edit_text(
             f'❌ <b>Недостаточно средств</b>\n\n'
-            f'💰 Доступно: {settings.format_price(target_user.available_balance_kopeks, round_kopeks=False)}\n'
+            f'💰 Доступно: {settings.format_balance(target_user.available_balance_kopeks)}\n'
             f'💳 Стоимость: {settings.format_price(price_kopeks, round_kopeks=False)}\n'
             f'📉 Не хватает: {settings.format_price(missing, round_kopeks=False)}\n\n'
             f'Пополните баланс пользователя перед покупкой.',
@@ -5534,7 +5534,7 @@ async def admin_buy_tariff_confirm(callback: types.CallbackQuery, db_user: User,
 
     text = '💳 <b>Подтверждение покупки тарифа</b>\n\n'
     text += f'👤 {target_user_link} (ID: {target_user_id_display})\n'
-    text += f'💰 Баланс: {settings.format_price(target_user.balance_kopeks)}\n\n'
+    text += f'💰 Баланс: {settings.format_balance(target_user.balance_kopeks)}\n\n'
     text += f'📦 <b>Тариф: {html.escape(tariff.name)}</b>\n'
     text += f'📊 Трафик: {traffic}\n'
     text += f'📱 Устройств: {Texts.format_device_limit(tariff.device_limit)}\n'

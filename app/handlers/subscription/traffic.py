@@ -307,7 +307,7 @@ async def handle_reset_traffic(
     missing_kopeks = max(0, reset_price - db_user.balance_kopeks)
 
     # Формируем текст о балансе
-    balance_info = f'\n\n💰 На балансе: {texts.format_price(db_user.balance_kopeks)}'
+    balance_info = f'\n\n💰 На балансе: {texts.format_balance(db_user.balance_kopeks)}'
     if not has_enough_balance:
         balance_info += f'\n⚠️ Не хватает: {texts.format_price(missing_kopeks)}'
 
@@ -368,7 +368,7 @@ async def confirm_reset_traffic(
             ),
         ).format(
             required=texts.format_price(reset_price, round_kopeks=False),
-            balance=texts.format_price(db_user.available_balance_kopeks, round_kopeks=False),
+            balance=texts.format_balance(db_user.available_balance_kopeks),
             missing=texts.format_price(missing_kopeks, round_kopeks=False),
         )
 
@@ -660,7 +660,7 @@ async def add_traffic(callback: types.CallbackQuery, db_user: User, db: AsyncSes
             ),
         ).format(
             required=texts.format_price(price, round_kopeks=False),
-            balance=texts.format_price(db_user.available_balance_kopeks, round_kopeks=False),
+            balance=texts.format_balance(db_user.available_balance_kopeks),
             missing=texts.format_price(missing_kopeks, round_kopeks=False),
         )
 
@@ -901,7 +901,7 @@ async def confirm_switch_traffic(
                 ),
             ).format(
                 required=f'{texts.format_price(total_price_difference)} (за {days_remaining} дн.)',
-                balance=texts.format_price(db_user.available_balance_kopeks, round_kopeks=False),
+                balance=texts.format_balance(db_user.available_balance_kopeks),
                 missing=texts.format_price(missing_kopeks, round_kopeks=False),
             )
 

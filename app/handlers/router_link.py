@@ -136,7 +136,7 @@ async def show_router_link_menu(callback: types.CallbackQuery, db_user: User, db
         '💳 Ваш баланс: {balance}',
     ).format(
         price=texts.format_price(price_kopeks),
-        balance=texts.format_price(db_user.available_balance_kopeks),
+        balance=texts.format_balance(db_user.available_balance_kopeks),
     )
     await edit_or_answer_photo(
         callback=callback,
@@ -181,8 +181,8 @@ async def confirm_router_link(callback: types.CallbackQuery, db_user: User, db: 
     ).format(
         name=html.escape(location.remark),
         price=texts.format_price(price_kopeks),
-        balance=texts.format_price(balance),
-        after=texts.format_price(max(0, balance - price_kopeks)),
+        balance=texts.format_balance(balance),
+        after=texts.format_balance(max(0, balance - price_kopeks)),
     )
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[

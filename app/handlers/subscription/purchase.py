@@ -445,7 +445,7 @@ async def show_subscription_info(callback: types.CallbackQuery, db_user: User, d
 
     message = message_template.format(
         full_name=html.escape(db_user.full_name or ''),
-        balance=settings.format_price(db_user.balance_kopeks),
+        balance=settings.format_balance(db_user.balance_kopeks),
         status_emoji=status_emoji,
         status_display=status_display,
         warning=warning_text,
@@ -837,7 +837,7 @@ async def activate_trial(callback: types.CallbackQuery, db_user: User, db: Async
             f'📱 {texts.t("DEVICES", "Устройства")}: {paid_trial_devices}',
             '',
             f'💰 {texts.t("PRICE", "Стоимость")}: {settings.format_price(trial_price_kopeks)}',
-            f'💳 {texts.t("YOUR_BALANCE", "Ваш баланс")}: {settings.format_price(user_available_kopeks)}',
+            f'💳 {texts.t("YOUR_BALANCE", "Ваш баланс")}: {settings.format_balance(user_available_kopeks)}',
             '',
         ]
 
@@ -951,7 +951,7 @@ async def activate_trial(callback: types.CallbackQuery, db_user: User, db: Async
             )
             # Без округления — копейки критичны, чтобы юзер понял что именно не хватает.
             required_label = settings.format_price(error.required_amount, round_kopeks=False)
-            balance_label = settings.format_price(error.balance_amount, round_kopeks=False)
+            balance_label = settings.format_balance(error.balance_amount)
             missing_label = settings.format_price(error.missing_amount, round_kopeks=False)
             message = texts.t(
                 'TRIAL_PAYMENT_INSUFFICIENT_FUNDS',
@@ -1421,7 +1421,7 @@ async def save_cart_and_redirect_to_topup(
     await callback.message.edit_text(
         f'💰 Недостаточно средств для оформления подписки\n\n'
         f'Требуется: {texts.format_price(missing_amount, round_kopeks=False)}\n'
-        f'У вас: {texts.format_price(db_user.balance_kopeks, round_kopeks=False)}\n\n'
+        f'У вас: {texts.format_balance(db_user.balance_kopeks)}\n\n'
         f'🛒 Ваша корзина сохранена!\n'
         f'После пополнения баланса вы сможете вернуться к оформлению подписки.\n\n'
         f'Выберите способ пополнения:',
@@ -1544,7 +1544,7 @@ async def return_to_saved_cart(callback: types.CallbackQuery, state: FSMContext,
         insufficient_text = (
             f'❌ Все еще недостаточно средств\n\n'
             f'Требуется: {texts.format_price(total_price, round_kopeks=False)}\n'
-            f'У вас: {texts.format_price(db_user.available_balance_kopeks, round_kopeks=False)}\n'
+            f'У вас: {texts.format_balance(db_user.available_balance_kopeks)}\n'
             f'Не хватает: {texts.format_price(missing_amount, round_kopeks=False)}'
         )
 
@@ -1960,7 +1960,7 @@ async def confirm_extend_subscription(
             ),
         ).format(
             required=required_text,
-            balance=texts.format_price(db_user.available_balance_kopeks, round_kopeks=False),
+            balance=texts.format_balance(db_user.available_balance_kopeks),
             missing=texts.format_price(missing_kopeks, round_kopeks=False),
         )
 
@@ -2395,7 +2395,7 @@ async def confirm_purchase(callback: types.CallbackQuery, state: FSMContext, db_
             ),
         ).format(
             required=texts.format_price(final_price, round_kopeks=False),
-            balance=texts.format_price(db_user.available_balance_kopeks, round_kopeks=False),
+            balance=texts.format_balance(db_user.available_balance_kopeks),
             missing=texts.format_price(missing_kopeks, round_kopeks=False),
         )
 
@@ -2448,7 +2448,7 @@ async def confirm_purchase(callback: types.CallbackQuery, state: FSMContext, db_
                 ),
             ).format(
                 required=texts.format_price(final_price, round_kopeks=False),
-                balance=texts.format_price(db_user.balance_kopeks, round_kopeks=False),
+                balance=texts.format_balance(db_user.balance_kopeks),
                 missing=texts.format_price(missing_kopeks, round_kopeks=False),
             )
 
@@ -4512,7 +4512,7 @@ async def handle_simple_subscription_purchase(
                 f'🌍 Сервер: {"Любой доступный" if not subscription_params["squad_uuid"] else "Выбранный"}',
                 '',
                 f'💰 Стоимость: {settings.format_price(price_kopeks)}',
-                f'💳 Ваш баланс: {settings.format_price(user_available_kopeks)}',
+                f'💳 Ваш баланс: {settings.format_balance(user_available_kopeks)}',
                 '',
                 'Вы можете оплатить подписку с баланса или выбрать другой способ оплаты.',
             ]
@@ -4552,7 +4552,7 @@ async def handle_simple_subscription_purchase(
                 f'🌍 Сервер: {"Любой доступный" if not subscription_params["squad_uuid"] else "Выбранный"}',
                 '',
                 f'💰 Стоимость: {settings.format_price(price_kopeks)}',
-                f'💳 Ваш баланс: {settings.format_price(user_available_kopeks)}',
+                f'💳 Ваш баланс: {settings.format_balance(user_available_kopeks)}',
                 '',
                 'Выберите способ оплаты:',
             ]
@@ -4632,7 +4632,7 @@ async def _extend_existing_subscription(
             ),
         ).format(
             required=texts.format_price(price_kopeks, round_kopeks=False),
-            balance=texts.format_price(db_user.available_balance_kopeks, round_kopeks=False),
+            balance=texts.format_balance(db_user.available_balance_kopeks),
             missing=texts.format_price(missing_kopeks, round_kopeks=False),
         )
 

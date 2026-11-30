@@ -115,9 +115,17 @@ def test_add_bonus_points_accumulates():
 
 @pytest.mark.parametrize(
     ('kopeks', 'expected'),
-    [(0, '0'), (None, '0'), (50000, '1000'), (50, '1'), (625, '12.5'), (617, '12.34')],
+    [
+        (0, '0.00'),
+        (None, '0.00'),
+        (50000, '1000.00'),
+        (50, '1.00'),
+        (625, '12.50'),
+        (617, '12.34'),
+    ],
 )
 def test_format_bonus_points(kopeks, expected):
+    """Два знака всегда: дробная часть не должна то появляться, то исчезать."""
     assert format_bonus_points(kopeks) == expected
 
 
@@ -135,7 +143,7 @@ def test_odd_points_are_counted_to_the_kopek():
     """49 баллов = 24,5 ₽: половина рубля — целое число копеек, терять нечего."""
     assert points_to_kopeks(49) == 2450
     assert kopeks_to_points(2450) == 49
-    assert format_bonus_points_with_value(2450) == '49 (24.5 ₽)'
+    assert format_bonus_points_with_value(2450) == '49.00 (24.50 ₽)'
 
 
 def test_the_value_is_shown_next_to_the_count():
@@ -145,8 +153,8 @@ def test_the_value_is_shown_next_to_the_count():
     24,5 ₽ показались бы как «24 ₽», то есть меньше, чем человек может
     заплатить.
     """
-    assert format_bonus_points_with_value(0) == '0 (0 ₽)'
-    assert format_bonus_points_with_value(5000) == '100 (50 ₽)'
+    assert format_bonus_points_with_value(0) == '0.00 (0.00 ₽)'
+    assert format_bonus_points_with_value(5000) == '100.00 (50.00 ₽)'
 
 
 def test_the_rate_is_applied_in_one_place():

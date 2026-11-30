@@ -1,6 +1,7 @@
 """Shared formatting utilities for traffic, price, and period display."""
 
 import html
+import math
 
 
 def safe_html_name(name: str | None) -> str:
@@ -21,6 +22,23 @@ def format_traffic(gb: int) -> str:
     if gb == 0:
         return 'Безлимит'
     return f'{gb} ГБ'
+
+
+def format_balance_kopeks(kopeks: float | None) -> str:
+    """Кошелёк человека: всегда с копейками, дробная часть — вниз.
+
+    Отдельно от ``format_price_kopeks``, потому что у цены и у баланса разные
+    задачи. Цену в каталоге оператор хочет видеть ровной, за это отвечает
+    ``PRICE_ROUNDING_ENABLED`` — и из-за него баланс 139,50 ₽ показывался как
+    «139 ₽», а 139,60 ₽ — как «140 ₽», то есть больше, чем человек может
+    заплатить. Баланс округлять нельзя ни в какую сторону, поэтому копейки
+    печатаются всегда, включая нулевые («139.00 ₽»), а остаток мельче копейки
+    отбрасывается вниз: показанное число не может оказаться больше настоящего.
+    """
+    total = math.floor(kopeks or 0)
+    sign = '-' if total < 0 else ''
+    rubles, remainder = divmod(abs(total), 100)
+    return f'{sign}{rubles}.{remainder:02d} ₽'
 
 
 def format_price_kopeks(kopeks: int, compact: bool = False) -> str:

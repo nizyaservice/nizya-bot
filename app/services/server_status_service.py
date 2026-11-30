@@ -78,6 +78,10 @@ class ServerStatusService:
 
         for match in self._LATENCY_PATTERN.finditer(body):
             labels = self._parse_labels(match.group('labels'))
+            if labels.get('group_name'):
+                # Узел внутри балансировщика («⚡️ АВТО | Германия»): тот же сервер
+                # уже есть отдельной записью, второй раз в списке он не нужен.
+                continue
             key = self._build_key(labels)
             entry = servers.get(key)
             if not entry:
@@ -92,6 +96,10 @@ class ServerStatusService:
 
         for match in self._STATUS_PATTERN.finditer(body):
             labels = self._parse_labels(match.group('labels'))
+            if labels.get('group_name'):
+                # Узел внутри балансировщика («⚡️ АВТО | Германия»): тот же сервер
+                # уже есть отдельной записью, второй раз в списке он не нужен.
+                continue
             key = self._build_key(labels)
             entry = servers.get(key)
             if not entry:

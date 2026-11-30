@@ -2455,6 +2455,19 @@ class Settings(BaseSettings):
 
         return f'{sign}{rubles} ₽'
 
+    def format_balance(self, kopeks: float | None) -> str:
+        """Кошелёк человека: всегда с копейками, дробная часть — вниз.
+
+        Баланс не подчиняется ``PRICE_ROUNDING_ENABLED``: округление придумано
+        для ровных цен в каталоге, а на балансе оно либо скрывает копейки, либо
+        показывает больше, чем есть. Подробности — в ``format_balance_kopeks``.
+        """
+        # Импорт локальный: `app.utils` при загрузке тянет `pricing_utils`,
+        # который импортирует этот модуль, — на уровне модуля вышел бы цикл.
+        from app.utils.formatting import format_balance_kopeks
+
+        return format_balance_kopeks(kopeks)
+
     def get_reports_chat_id(self) -> str | None:
         if self.ADMIN_REPORTS_CHAT_ID:
             return self.ADMIN_REPORTS_CHAT_ID

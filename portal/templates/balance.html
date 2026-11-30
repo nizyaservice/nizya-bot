@@ -14,11 +14,11 @@
       <h2>На счету</h2>
       <a class="btn btn--lime btn--sm" href="/balance/topup">Пополнить</a>
     </div>
-    <div class="stat__value">{{ balance|spendable|rubles }}</div>
+    <div class="stat__value">{{ balance|spendable|wallet }}</div>
     {% if balance.bonus_points_kopeks %}
       {# Баллы тратятся раньше денег и считаются вместе с ними: показать только
          деньги значило бы занизить то, чем человек может заплатить. #}
-      <p class="muted tiny">Включая {{ balance.bonus_points_kopeks|rubles }} бонусными баллами{% if balance.bonus_points %} ({{ balance.bonus_points|points }}){% endif %} — они списываются первыми.</p>
+      <p class="muted tiny">Включая {{ balance.bonus_points_kopeks|wallet }} бонусными баллами{% if balance.bonus_points %} ({{ balance.bonus_points|points }}){% endif %} — они списываются первыми.</p>
     {% endif %}
   </section>
 

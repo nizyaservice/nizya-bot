@@ -43,7 +43,7 @@
              `available_kopeks` (его кладут в сессию кабинет и баланс) идёт
              первым, а `balance_kopeks` из /auth/me — только запасной вариант. #}
           <a class="wallet" href="/balance">
-            <span class="num">{{ user|spendable|rubles }}</span>
+            <span class="num">{{ user|spendable|wallet }}</span>
             <small>на счету</small>
           </a>
           <a class="btn btn--quiet btn--sm topbar__topup" href="/balance/topup">Пополнить</a>

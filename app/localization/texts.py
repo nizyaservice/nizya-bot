@@ -205,6 +205,11 @@ class Texts:
         return settings.format_price(kopeks, round_kopeks=round_kopeks)
 
     @staticmethod
+    def format_balance(kopeks: float | None) -> str:
+        """Кошелёк человека — всегда с копейками, дробь вниз (см. `Settings.format_balance`)."""
+        return settings.format_balance(kopeks)
+
+    @staticmethod
     def format_traffic(gb: float, is_limit: bool = True) -> str:
         """Format traffic value.
 
