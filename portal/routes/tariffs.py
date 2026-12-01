@@ -198,27 +198,18 @@ def _catalog_context(options: Any) -> dict[str, Any]:
 
 
 def _with_chosen_periods(tariffs: list[dict[str, Any]], days: int | None) -> dict[str, Any]:
-    """Выбранный срок и цена каждого тарифа на этот срок.
-
-    Переключатель собирается из всех сроков каталога разом: у разных тарифов
-    наборы сроков могут не совпадать. Тарифу, у которого выбранного срока нет,
-    показываем ближайший и отмечаем это — иначе он просто пропал бы из
-    каталога, и человек не понял бы, куда.
-    """
+    """Все сроки для переключателя и карточки тарифов на выбранный срок."""
     all_days = sorted({int(period['days']) for tariff in tariffs for period in tariff['periods']})
     if not all_days:
         return {'periods_offered': [], 'selected_days': None, 'cards': []}
 
-    selected = days if days in all_days else _default_days(tariffs, all_days)
+    selected = _default_days(tariffs, all_days) if days is None else days
 
     cards = []
     for tariff in tariffs:
-        exact = _find_period(tariff, selected)
-        period = exact or min(
-            tariff['periods'],
-            key=lambda item: (abs(int(item['days']) - selected), int(item['days'])),
-        )
-        cards.append({**tariff, 'period': period, 'is_exact_period': exact is not None})
+        period = _find_period(tariff, selected)
+        if period is not None:
+            cards.append({**tariff, 'period': period})
 
     return {'periods_offered': all_days, 'selected_days': selected, 'cards': cards}
 

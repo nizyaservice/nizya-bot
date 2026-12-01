@@ -20,16 +20,15 @@
     {{ note('Это базовые цены. Войдите — и в каталоге появятся ваши скидки, если они есть.', 'info') }}
   {% endif %}
 
+  {% if periods_offered|length > 1 or (periods_offered and not cards) %}
+    <div class="switcher" role="group" aria-label="Срок подписки">
+      {% for days in periods_offered %}
+        <a href="/tariffs?days={{ days }}" {% if days == selected_days %}aria-current="true"{% endif %}>{{ days|period }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   {% if cards %}
-
-    {% if periods_offered|length > 1 %}
-      <div class="switcher" role="group" aria-label="Срок подписки">
-        {% for days in periods_offered %}
-          <a href="/tariffs?days={{ days }}" {% if days == selected_days %}aria-current="true"{% endif %}>{{ days|period }}</a>
-        {% endfor %}
-      </div>
-    {% endif %}
-
     <div class="plans">
       {% for tariff in cards %}
         <article class="plan {% if tariff.is_highlighted %}plan--top{% elif tariff.is_current %}plan--current{% endif %}">
@@ -58,9 +57,6 @@
                 · {{ tariff.period.price_per_month_kopeks|rubles }} в месяц
               {% endif %}
             </div>
-            {% if not tariff.is_exact_period %}
-              <div class="plan__note">Срок {{ selected_days|period }} в этом тарифе не продаётся — показан ближайший.</div>
-            {% endif %}
           </div>
 
           <ul class="plan__specs">
@@ -84,6 +80,8 @@
       {% endfor %}
     </div>
 
+  {% elif periods_offered %}
+    {{ note('На выбранный срок тарифов нет. Выберите другой срок.', 'info') }}
   {% else %}
 
     <section class="card card--lg card--art">

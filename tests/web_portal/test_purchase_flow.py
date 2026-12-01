@@ -225,13 +225,32 @@ def test_buying_requires_login_and_comes_back_to_the_chosen_tariff(portal_app, b
     assert bot.purchase_calls == []
 
 
-def test_the_switcher_chooses_which_period_is_priced(client: TestClient):
-    """?days= выбирает срок, и карточка показывает цену именно этого срока."""
-    response = client.get('/tariffs?days=90')
+def test_the_switcher_chooses_which_period_is_priced(logged_in):
+    """Карточки, цены и ссылки на покупку соответствуют выбранному сроку."""
+    long_plan = {
+        **TARIFF_BASIC,
+        'id': 14,
+        'name': 'Полугодовой',
+        'periods': [{'days': 180, 'label': '6 месяцев', 'price_kopeks': 149900}],
+    }
+    client = logged_in(Bot(_options(tariffs=[TARIFF_BASIC, long_plan])))
 
-    assert response.status_code == 200
-    assert '799' in response.text
-    assert '/tariffs/11?days=90' in response.text, 'кнопка ведёт на выбранный срок'
+    six_months = client.get('/tariffs?days=180')
+    assert six_months.status_code == 200
+    assert 'Полугодовой' in six_months.text
+    assert 'Базовый' not in six_months.text
+    assert '/tariffs/14?days=180' in six_months.text
+    assert '/tariffs?days=90' in six_months.text
+
+    three_months = client.get('/tariffs?days=90')
+    assert '799' in three_months.text
+    assert '/tariffs/11?days=90' in three_months.text
+    assert 'Полугодовой' not in three_months.text
+
+    missing = client.get('/tariffs?days=365')
+    assert 'На выбранный срок тарифов нет' in missing.text
+    assert 'Базовый' not in missing.text and 'Полугодовой' not in missing.text
+    assert '/tariffs?days=180' in missing.text
 
 
 def test_tariffs_the_portal_cannot_sell_are_hidden_with_a_note(logged_in):
