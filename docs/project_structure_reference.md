@@ -3665,6 +3665,9 @@
   Классы: нет
   Функции: `lifespan`, `create_app`
 - `portal/routes/`
+- `portal/server_geography.py` — Python-модуль
+  Классы: `PublicServer`, `CountryGroup`
+  Функции: `resolve_country`, `group_servers`
 - `portal/sessions.py` — Python-модуль
   Классы: `Session` (1 методов), `SessionStore` (6 методов)
   Функции: нет
@@ -3721,8 +3724,11 @@
 ### portal/static
 
 - `portal/static/img/`
+- `portal/static/map-viewport.js` — файл
 - `portal/static/portal.css` — файл
 - `portal/static/portal.js` — файл
+- `portal/static/server-map.css` — файл
+- `portal/static/server-map.js` — файл
 
 #### portal/static/img
 
@@ -3749,16 +3755,14 @@
 
 ##### portal/static/img/status-map
 
-- `portal/static/img/status-map/LICENSE.flag-icons.txt` — файл
 - `portal/static/img/status-map/countries.json` — файл
-- `portal/static/img/status-map/flags.css` — файл
-- `portal/static/img/status-map/flags.webp` — файл
-- `portal/static/img/status-map/outlines.webp` — файл
+- `portal/static/img/status-map/world.svg` — файл
 
 ### portal/templates
 
 - `portal/templates/_icons.html` — файл
 - `portal/templates/_parts.html` — файл
+- `portal/templates/_server_status.html` — файл
 - `portal/templates/balance.html` — файл
 - `portal/templates/balance_pay.html` — файл
 - `portal/templates/balance_status.html` — файл
@@ -3794,7 +3798,7 @@
   Функции: `round_mark` — Круглая метка в фирменном кольце, углы прозрачные — ложится на любой фон., `square_icon` — Непрозрачный квадрат на фирменном фоне., `main`
 - `portal/tools/make_status_map.py` — Python-модуль
   Классы: нет
-  Функции: `project` — Ортографическая проекция с центром в Европе., `bounds`, `fit_flag` — Поместить рисунок флага в широкую часть узкой изогнутой страны., `flag_patch`, `write_atlas` — Уложить фрагменты рядами и связать координаты карты и атласа через CSS., `build`
+  Функции: `project`, `ring_path` — Общая сетка 0,05° сохраняет стыки соседних границ при округлении., `build`
 
 ## scripts
 
@@ -6140,10 +6144,13 @@
   Функции: `logged_in`, `test_form_opens`, `test_code_reaches_the_bot_and_the_bonus_is_shown`, `test_empty_code_is_refused_without_calling_the_bot`, `test_without_csrf_token_nothing_is_activated`, `test_known_refusal_is_shown_in_russian`, `test_unknown_refusal_code_falls_back_to_a_readable_text`, `test_choice_of_subscription_is_explained` — Бот отвечает 200 с success=false, когда подписок несколько.
 - `tests/web_portal/test_public_pages.py` — Python-модуль
   Классы: `Bot` (2 методов)
-  Функции: `anonymous`, `test_the_shop_window_shows_prices_without_an_account`, `test_the_shop_window_survives_a_silent_bot` — Каталог и статус не пришли — страница всё равно открывается., `test_a_down_server_is_not_hidden_from_the_shop_window`, `test_status_page_lists_servers_without_a_session`, `test_unreachable_panel_does_not_look_like_an_outage` — При недоступной панели страница показывает отсутствие данных., `test_disabled_integration_says_nothing_about_servers`, `test_personal_sections_send_the_person_to_login`, `test_an_error_page_keeps_the_person_logged_in` — Шапка на странице ошибки — как везде: иначе человек решит, что его выкинуло.
+  Функции: `anonymous`, `test_the_shop_window_shows_prices_without_an_account`, `test_the_shop_window_survives_a_silent_bot` — Каталог и статус не пришли — страница всё равно открывается., `test_a_down_server_is_not_hidden_from_the_shop_window`, `test_status_page_lists_servers_without_a_session`, `test_status_refresh_uses_the_same_catalog_and_includes_new_hosts`, `test_status_with_no_hosts_or_only_unmapped_hosts`, `test_unreachable_panel_does_not_look_like_an_outage` — При недоступной панели страница показывает отсутствие данных., `test_disabled_integration_says_nothing_about_servers`, `test_personal_sections_send_the_person_to_login`, `test_an_error_page_keeps_the_person_logged_in` — Шапка на странице ошибки — как везде: иначе человек решит, что его выкинуло.
 - `tests/web_portal/test_purchase_flow.py` — Python-модуль
   Классы: `Bot` (3 методов)
   Функции: `bot`, `logged_in` — Фабрика: подставить двойника бота и войти на портал по коду., `client`, `test_catalog_shows_tariffs_with_bot_prices` — Подписи цен берутся у бота: портал не пересчитывает копейки сам., `test_catalog_opens_without_a_session` — Цену человек смотрит до регистрации — иначе он просто уйдёт., `test_buying_requires_login_and_comes_back_to_the_chosen_tariff`, `test_the_switcher_chooses_which_period_is_priced` — ?days= выбирает срок, и карточка показывает цену именно этого срока., `test_tariffs_the_portal_cannot_sell_are_hidden_with_a_note` — Суточный тариф и тариф без готовых сроков оформляются только в боте., `test_purchased_tariff_is_not_offered_again`, `test_classic_sales_mode_says_so_instead_of_half_a_funnel`, `test_confirmation_shows_the_price_and_does_not_charge`, `test_confirmation_of_a_vanished_period_is_refused`, `test_confirmation_without_money_offers_no_payment_button`, `test_bonus_points_count_towards_the_price` — Денег 10 ₽, баллов 290 ₽ — покупка за 299 ₽ возможна., `test_purchase_passes_the_choice_to_the_bot`, `test_purchase_without_csrf_token_does_not_charge`, `test_purchase_with_a_foreign_csrf_token_does_not_charge`, `test_insufficient_funds_is_shown_as_the_bot_worded_it`, `test_bot_refusal_is_shown_without_a_stacktrace`
+- `tests/web_portal/test_server_geography.py` — Python-модуль
+  Классы: нет
+  Функции: `test_country_in_public_name`, `test_every_host_has_exactly_one_place_in_the_directory`, `test_catalogue_and_world_shapes_share_country_codes`
 - `tests/web_portal/test_sessions.py` — Python-модуль
   Классы: нет
   Функции: `test_created_session_has_unpredictable_id`, `test_tokens_live_in_storage_not_in_the_identifier`, `test_session_round_trip`, `test_each_session_gets_its_own_csrf_token`, `test_missing_and_empty_identifiers_are_no_session`, `test_deleted_session_is_gone`, `test_broken_record_is_discarded_instead_of_crashing` — Мусор в Redis (чужой ключ, обрезанный JSON) не должен ронять страницу., `test_record_without_tokens_is_discarded`, `test_session_expires_with_the_refresh_token` — Держать сессию дольше refresh-токена нечем: он и есть её срок жизни., `test_saving_updates_tokens_in_place`

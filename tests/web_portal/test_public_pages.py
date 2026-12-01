@@ -132,30 +132,43 @@ def test_status_page_lists_servers_without_a_session(anonymous):
     response = client.get('/status')
 
     assert response.status_code == 200
-    assert 'status-map__flag--fi' in response.text
-    assert 'status-map__flag--de' in response.text
-    assert 'status-map__flag--ru' in response.text
-    assert 'Карта Европы. Страны с серверами — Германия, Россия, Финляндия' in response.text
-    map_end = response.text.index('id="other-servers"')
-    assert 'Дополнительные серверы' in response.text[map_end:]
-    assert 'Анти-глушилка #1' in response.text[map_end:]
-    assert 'Germany #2' not in response.text[map_end:]
-    assert 'Серверы по странам' not in response.text
-    assert '1 хост в сети' in response.text
-    assert 'Финляндия' in response.text
-    assert 'Германия' in response.text
+    assert response.text.count('class="map-marker"') == 2
+    assert 'world.svg#FI' in response.text
+    assert 'world.svg#DE' in response.text
+    assert 'world.svg#RU' not in response.text
+    unlocated = response.text.split('data-name="Без геопривязки"')[1].split('</details>')[0]
+    assert 'Анти-глушилка #1' in unlocated
+    assert 'Узел без привязки' in unlocated
+    assert 'Germany #2' not in unlocated
     assert 'отключён' in response.text
-    assert 'Узел без привязки' in response.text
     assert '1 без данных' in response.text
     assert 'Задержка' not in response.text
+    assert client.get('/static/img/status-map/world.svg').headers['Content-Type'] == 'image/svg+xml'
 
-    stylesheet = client.get('/static/img/status-map/flags.css')
-    assert stylesheet.status_code == 200
-    assert '.status-map__flag--fi {' in stylesheet.text
-    for filename in ('outlines.webp', 'flags.webp'):
-        asset = client.get(f'/static/img/status-map/{filename}')
-        assert asset.status_code == 200
-        assert asset.headers['Content-Type'] == 'image/webp'
+
+def test_status_refresh_uses_the_same_catalog_and_includes_new_hosts(anonymous):
+    bot = Bot()
+    client = anonymous(bot)
+    initial = client.get('/status').text
+    assert 'world.svg#US' not in initial
+    hosts = [*STATUS['servers'], {'name': 'США — Новый', 'is_online': True}]
+    bot.overrides['status'] = httpx.Response(200, json={**STATUS, 'servers': hosts, 'total': len(hosts)})
+    update = client.get('/status?fragment=1').text
+    assert 'world.svg#US' in update
+    assert 'США — Новый' in update
+    assert '<header class="topbar">' not in update
+    assert bot.paths == ['/cabinet/public/server-status'] * 2
+
+
+def test_status_with_no_hosts_or_only_unmapped_hosts(anonymous):
+    empty = httpx.Response(200, json={'enabled': True, 'servers': []})
+    assert 'Серверов пока нет' in anonymous(Bot(status=empty)).get('/status').text
+    payload = {'enabled': True, 'servers': [{'name': 'Автовыбор', 'address': 'internal.invalid'}]}
+    page = anonymous(Bot(status=httpx.Response(200, json=payload))).get('/status').text
+    assert 'Страны серверов пока не определены' in page
+    assert 'Автовыбор' in page
+    assert 'internal.invalid' not in page
+    assert 'class="map-marker"' not in page
 
 
 def test_unreachable_panel_does_not_look_like_an_outage(anonymous):

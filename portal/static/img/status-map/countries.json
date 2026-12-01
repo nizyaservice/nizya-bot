@@ -1,827 +1,2796 @@
 {
-  "ad": [
-    "Андорра",
-    [
+  "AD": {
+    "aliases": [
       "Andorra",
       "Principality of Andorra",
       "Андорра"
     ],
-    [
-      536,
-      996
+    "name": "Андорра",
+    "point": [
+      3631,
+      949
     ]
-  ],
-  "al": [
-    "Албания",
-    [
+  },
+  "AE": {
+    "aliases": [
+      "United Arab Emirates",
+      "Объединённые Арабские Эмираты"
+    ],
+    "name": "Объединённые Арабские Эмираты",
+    "point": [
+      4691,
+      1331
+    ]
+  },
+  "AF": {
+    "aliases": [
+      "Afghanistan",
+      "Islamic State of Afghanistan",
+      "Афганистан"
+    ],
+    "name": "Афганистан",
+    "point": [
+      4930,
+      1117
+    ]
+  },
+  "AG": {
+    "aliases": [
+      "Antigua and Barbuda",
+      "Антигуа и Барбуда"
+    ],
+    "name": "Антигуа и Барбуда",
+    "point": [
+      2364,
+      1453
+    ]
+  },
+  "AI": {
+    "aliases": [
+      "Anguilla",
+      "Ангилья"
+    ],
+    "name": "Ангилья",
+    "point": [
+      2339,
+      1435
+    ]
+  },
+  "AL": {
+    "aliases": [
       "Albania",
       "Republic of Albania",
       "Албания"
     ],
-    [
-      1008,
-      1094
+    "name": "Албания",
+    "point": [
+      4002,
+      987
     ]
-  ],
-  "am": [
-    "Армения",
-    [
+  },
+  "AM": {
+    "aliases": [
       "Armenia",
       "Republic of Armenia",
       "Армения"
     ],
-    [
-      1626,
-      953
+    "name": "Армения",
+    "point": [
+      4496,
+      991
     ]
-  ],
-  "at": [
-    "Австрия",
-    [
+  },
+  "AO": {
+    "aliases": [
+      "Angola",
+      "People's Republic of Angola",
+      "Ангола"
+    ],
+    "name": "Ангола",
+    "point": [
+      3960,
+      2044
+    ]
+  },
+  "AQ": {
+    "aliases": [
+      "Antarctica",
+      "Антарктида"
+    ],
+    "name": "Антарктида",
+    "point": [
+      4318,
+      3397
+    ]
+  },
+  "AR": {
+    "aliases": [
+      "Argentina",
+      "Argentine Republic",
+      "Аргентина"
+    ],
+    "name": "Аргентина",
+    "point": [
+      2317,
+      2470
+    ]
+  },
+  "AS": {
+    "aliases": [
+      "American Samoa",
+      "Американское Самоа"
+    ],
+    "name": "Американское Самоа",
+    "point": [
+      185,
+      2087
+    ]
+  },
+  "AT": {
+    "aliases": [
       "Austria",
       "Republic of Austria",
       "Австрия"
     ],
-    [
-      856,
-      863
+    "name": "Австрия",
+    "point": [
+      3883,
+      850
     ]
-  ],
-  "ax": [
-    "Аландские острова",
-    [
+  },
+  "AU": {
+    "aliases": [
+      "Australia",
+      "Commonwealth of Australia",
+      "Австралия"
+    ],
+    "name": "Австралия",
+    "point": [
+      6281,
+      2283
+    ]
+  },
+  "AW": {
+    "aliases": [
+      "Aruba",
+      "Аруба"
+    ],
+    "name": "Аруба",
+    "point": [
+      2201,
+      1550
+    ]
+  },
+  "AX": {
+    "aliases": [
       "Åland",
       "Åland Islands",
       "Аландские острова"
     ],
-    [
-      966,
-      426
+    "name": "Аландские острова",
+    "point": [
+      3997,
+      597
     ]
-  ],
-  "az": [
-    "Азербайджан",
-    [
+  },
+  "AZ": {
+    "aliases": [
       "Azerbaijan",
       "Republic of Azerbaijan",
       "Азербайджан"
     ],
-    [
-      1681,
-      929
+    "name": "Азербайджан",
+    "point": [
+      4544,
+      992
     ]
-  ],
-  "ba": [
-    "Босния и Герцеговина",
-    [
-      "Bosnia and Herz.",
+  },
+  "BA": {
+    "aliases": [
       "Bosnia and Herzegovina",
       "Босния и Герцеговина"
     ],
-    [
-      951,
-      980
+    "name": "Босния и Герцеговина",
+    "point": [
+      3961,
+      918
     ]
-  ],
-  "be": [
-    "Бельгия",
-    [
+  },
+  "BB": {
+    "aliases": [
+      "Barbados",
+      "Барбадос"
+    ],
+    "name": "Барбадос",
+    "point": [
+      2409,
+      1537
+    ]
+  },
+  "BD": {
+    "aliases": [
+      "Bangladesh",
+      "People's Republic of Bangladesh",
+      "Бангладеш"
+    ],
+    "name": "Бангладеш",
+    "point": [
+      5394,
+      1316
+    ]
+  },
+  "BE": {
+    "aliases": [
       "Belgium",
       "Kingdom of Belgium",
       "Бельгия"
     ],
-    [
-      657,
-      732
+    "name": "Бельгия",
+    "point": [
+      3696,
+      784
     ]
-  ],
-  "bg": [
-    "Болгария",
-    [
+  },
+  "BF": {
+    "aliases": [
+      "Burkina Faso",
+      "Буркина-Фасо"
+    ],
+    "name": "Буркина-Фасо",
+    "point": [
+      3573,
+      1547
+    ]
+  },
+  "BG": {
+    "aliases": [
       "Bulgaria",
       "Republic of Bulgaria",
       "Болгария"
     ],
-    [
-      1132,
-      1019
+    "name": "Болгария",
+    "point": [
+      4103,
+      950
     ]
-  ],
-  "by": [
-    "Белоруссия",
-    [
+  },
+  "BH": {
+    "aliases": [
+      "Bahrain",
+      "Kingdom of Bahrain",
+      "Бахрейн"
+    ],
+    "name": "Бахрейн",
+    "point": [
+      4611,
+      1279
+    ]
+  },
+  "BI": {
+    "aliases": [
+      "Burundi",
+      "Republic of Burundi",
+      "Бурунди"
+    ],
+    "name": "Бурунди",
+    "point": [
+      4198,
+      1867
+    ]
+  },
+  "BJ": {
+    "aliases": [
+      "Benin",
+      "Republic of Benin",
+      "Бенин"
+    ],
+    "name": "Бенин",
+    "point": [
+      3647,
+      1594
+    ]
+  },
+  "BL": {
+    "aliases": [
+      "Saint Barthélemy",
+      "Saint-Barthélemy",
+      "Сен-Бартелеми"
+    ],
+    "name": "Сен-Бартелеми",
+    "point": [
+      2343,
+      1442
+    ]
+  },
+  "BM": {
+    "aliases": [
+      "Bermuda",
+      "The Bermudas or Somers Isles",
+      "Бермудские Острова"
+    ],
+    "name": "Бермудские Острова",
+    "point": [
+      2305,
+      1154
+    ]
+  },
+  "BN": {
+    "aliases": [
+      "Brunei",
+      "Brunei Darussalam",
+      "Negara Brunei Darussalam",
+      "Бруней"
+    ],
+    "name": "Бруней",
+    "point": [
+      5891,
+      1711
+    ]
+  },
+  "BO": {
+    "aliases": [
+      "Bolivia",
+      "Plurinational State of Bolivia",
+      "Боливия"
+    ],
+    "name": "Боливия",
+    "point": [
+      2308,
+      2133
+    ]
+  },
+  "BR": {
+    "aliases": [
+      "Brazil",
+      "Federative Republic of Brazil",
+      "Бразилия"
+    ],
+    "name": "Бразилия",
+    "point": [
+      2609,
+      2042
+    ]
+  },
+  "BS": {
+    "aliases": [
+      "Bahamas",
+      "Commonwealth of the Bahamas",
+      "The Bahamas",
+      "Багамские Острова"
+    ],
+    "name": "Багамские Острова",
+    "point": [
+      2057,
+      1272
+    ]
+  },
+  "BT": {
+    "aliases": [
+      "Bhutan",
+      "Kingdom of Bhutan",
+      "Бутан"
+    ],
+    "name": "Бутан",
+    "point": [
+      5401,
+      1249
+    ]
+  },
+  "BW": {
+    "aliases": [
+      "Botswana",
+      "Republic of Botswana",
+      "Ботсвана"
+    ],
+    "name": "Ботсвана",
+    "point": [
+      4084,
+      2242
+    ]
+  },
+  "BY": {
+    "aliases": [
       "Belarus",
       "Republic of Belarus",
       "Белоруссия"
     ],
-    [
-      1151,
-      624
+    "name": "Белоруссия",
+    "point": [
+      4168,
+      724
     ]
-  ],
-  "ch": [
-    "Швейцария",
-    [
+  },
+  "BZ": {
+    "aliases": [
+      "Belize",
+      "Белиз"
+    ],
+    "name": "Белиз",
+    "point": [
+      1826,
+      1456
+    ]
+  },
+  "CA": {
+    "aliases": [
+      "Canada",
+      "Канада"
+    ],
+    "name": "Канада",
+    "point": [
+      1562,
+      594
+    ]
+  },
+  "CD": {
+    "aliases": [
+      "Democratic Republic of the Congo",
+      "Демократическая Республика Конго"
+    ],
+    "name": "Демократическая Республика Конго",
+    "point": [
+      4069,
+      1837
+    ]
+  },
+  "CF": {
+    "aliases": [
+      "Central African Republic",
+      "Центральноафриканская Республика"
+    ],
+    "name": "Центральноафриканская Республика",
+    "point": [
+      4018,
+      1660
+    ]
+  },
+  "CG": {
+    "aliases": [
+      "Republic of the Congo",
+      "Республика Конго"
+    ],
+    "name": "Республика Конго",
+    "point": [
+      3918,
+      1797
+    ]
+  },
+  "CH": {
+    "aliases": [
       "Swiss Confederation",
       "Switzerland",
       "Швейцария"
     ],
-    [
-      699,
-      879
+    "name": "Швейцария",
+    "point": [
+      3749,
+      866
     ]
-  ],
-  "cy": [
-    "Кипр",
-    [
+  },
+  "CI": {
+    "aliases": [
+      "Côte d'Ivoire",
+      "Ivory Coast",
+      "Republic of Ivory Coast",
+      "Кот-д’Ивуар"
+    ],
+    "name": "Кот-д’Ивуар",
+    "point": [
+      3489,
+      1650
+    ]
+  },
+  "CK": {
+    "aliases": [
+      "Cook Islands",
+      "Острова Кука"
+    ],
+    "name": "Острова Кука",
+    "point": [
+      404,
+      2224
+    ]
+  },
+  "CL": {
+    "aliases": [
+      "Chile",
+      "Republic of Chile",
+      "Чили"
+    ],
+    "name": "Чили",
+    "point": [
+      2154,
+      2563
+    ]
+  },
+  "CM": {
+    "aliases": [
+      "Cameroon",
+      "Republic of Cameroon",
+      "Камерун"
+    ],
+    "name": "Камерун",
+    "point": [
+      3849,
+      1708
+    ]
+  },
+  "CN": {
+    "aliases": [
+      "China",
+      "People's Republic of China",
+      "Китайская Народная Республика"
+    ],
+    "name": "Китайская Народная Республика",
+    "point": [
+      5727,
+      1150
+    ]
+  },
+  "CO": {
+    "aliases": [
+      "Colombia",
+      "Republic of Colombia",
+      "Колумбия"
+    ],
+    "name": "Колумбия",
+    "point": [
+      2137,
+      1733
+    ]
+  },
+  "CR": {
+    "aliases": [
+      "Costa Rica",
+      "Republic of Costa Rica",
+      "Коста-Рика"
+    ],
+    "name": "Коста-Рика",
+    "point": [
+      1918,
+      1599
+    ]
+  },
+  "CU": {
+    "aliases": [
+      "Cuba",
+      "Republic of Cuba",
+      "Куба"
+    ],
+    "name": "Куба",
+    "point": [
+      2040,
+      1373
+    ]
+  },
+  "CV": {
+    "aliases": [
+      "Cape Verde",
+      "Republic of Cabo Verde",
+      "Кабо-Верде"
+    ],
+    "name": "Кабо-Верде",
+    "point": [
+      3127,
+      1499
+    ]
+  },
+  "CW": {
+    "aliases": [
+      "Curaçao",
+      "Кюрасао"
+    ],
+    "name": "Кюрасао",
+    "point": [
+      2222,
+      1557
+    ]
+  },
+  "CY": {
+    "aliases": [
       "Cyprus",
       "Republic of Cyprus",
       "Кипр"
     ],
-    [
-      1377,
-      1229
+    "name": "Кипр",
+    "point": [
+      4262,
+      1102
     ]
-  ],
-  "cz": [
-    "Чехия",
-    [
+  },
+  "CZ": {
+    "aliases": [
       "Czech Republic",
-      "Czechia",
-      "Česko",
       "Чехия"
     ],
-    [
-      886,
-      782
+    "name": "Чехия",
+    "point": [
+      3908,
+      802
     ]
-  ],
-  "de": [
-    "Германия",
-    [
+  },
+  "DE": {
+    "aliases": [
       "Federal Republic of Germany",
       "Germany",
       "Германия"
     ],
-    [
-      763,
-      739
+    "name": "Германия",
+    "point": [
+      3794,
+      781
     ]
-  ],
-  "dk": [
-    "Дания",
-    [
+  },
+  "DJ": {
+    "aliases": [
+      "Djibouti",
+      "Republic of Djibouti",
+      "Джибути"
+    ],
+    "name": "Джибути",
+    "point": [
+      4450,
+      1560
+    ]
+  },
+  "DK": {
+    "aliases": [
       "Denmark",
       "Kingdom of Denmark",
       "Дания"
     ],
-    [
-      765,
-      565
+    "name": "Дания",
+    "point": [
+      3780,
+      681
     ]
-  ],
-  "dz": [
-    "Алжир",
-    [
+  },
+  "DM": {
+    "aliases": [
+      "Commonwealth of Dominica",
+      "Dominica",
+      "Доминика"
+    ],
+    "name": "Доминика",
+    "point": [
+      2373,
+      1491
+    ]
+  },
+  "DO": {
+    "aliases": [
+      "Dominican Republic",
+      "Доминиканская Республика"
+    ],
+    "name": "Доминиканская Республика",
+    "point": [
+      2187,
+      1418
+    ]
+  },
+  "DZ": {
+    "aliases": [
       "Algeria",
       "People's Democratic Republic of Algeria",
       "Алжир"
     ],
-    [
-      543,
-      1235
+    "name": "Алжир",
+    "point": [
+      3656,
+      1252
     ]
-  ],
-  "ee": [
-    "Эстония",
-    [
+  },
+  "EC": {
+    "aliases": [
+      "Ecuador",
+      "Republic of Ecuador",
+      "Эквадор"
+    ],
+    "name": "Эквадор",
+    "point": [
+      2036,
+      1825
+    ]
+  },
+  "EE": {
+    "aliases": [
       "Estonia",
       "Republic of Estonia",
       "Эстония"
     ],
-    [
-      1076,
-      465
+    "name": "Эстония",
+    "point": [
+      4117,
+      626
     ]
-  ],
-  "es": [
-    "Испания",
-    [
+  },
+  "EG": {
+    "aliases": [
+      "Arab Republic of Egypt",
+      "Egypt",
+      "Египет"
+    ],
+    "name": "Египет",
+    "point": [
+      4189,
+      1276
+    ]
+  },
+  "EH": {
+    "aliases": [
+      "Sahrawi Arab Democratic Republic",
+      "Western Sahara",
+      "Западная Сахара"
+    ],
+    "name": "Западная Сахара",
+    "point": [
+      3347,
+      1321
+    ]
+  },
+  "ER": {
+    "aliases": [
+      "Eritrea",
+      "State of Eritrea",
+      "Эритрея"
+    ],
+    "name": "Эритрея",
+    "point": [
+      4366,
+      1484
+    ]
+  },
+  "ES": {
+    "aliases": [
       "Kingdom of Spain",
       "Spain",
       "Испания"
     ],
-    [
-      395,
-      1046
+    "name": "Испания",
+    "point": [
+      3531,
+      998
     ]
-  ],
-  "fi": [
-    "Финляндия",
-    [
+  },
+  "ET": {
+    "aliases": [
+      "Ethiopia",
+      "Federal Democratic Republic of Ethiopia",
+      "Эфиопия"
+    ],
+    "name": "Эфиопия",
+    "point": [
+      4382,
+      1639
+    ]
+  },
+  "FI": {
+    "aliases": [
       "Finland",
       "Republic of Finland",
       "Финляндия"
     ],
-    [
-      1074,
-      308
+    "name": "Финляндия",
+    "point": [
+      4146,
+      535
     ]
-  ],
-  "fo": [
-    "Фарерские острова",
-    [
-      "Faeroe Is.",
+  },
+  "FJ": {
+    "aliases": [
+      "Fiji",
+      "Republic of Fiji",
+      "Фиджи"
+    ],
+    "name": "Фиджи",
+    "point": [
+      7160,
+      2157
+    ]
+  },
+  "FK": {
+    "aliases": [
+      "Falkland Islands",
+      "Falkland Islands / Malvinas",
+      "Фолклендские острова"
+    ],
+    "name": "Фолклендские острова",
+    "point": [
+      2425,
+      2832
+    ]
+  },
+  "FM": {
+    "aliases": [
+      "Federated States of Micronesia",
+      "Микронезия"
+    ],
+    "name": "Микронезия",
+    "point": [
+      6765,
+      1662
+    ]
+  },
+  "FO": {
+    "aliases": [
       "Faeroe Islands",
       "Faroe Islands",
       "Føroyar Is. (Faeroe Is.)",
       "Фарерские острова"
     ],
-    [
-      538,
-      298
+    "name": "Фарерские острова",
+    "point": [
+      3459,
+      556
     ]
-  ],
-  "fr": [
-    "Франция",
-    [
+  },
+  "FR": {
+    "aliases": [
       "France",
       "French Republic",
       "Франция"
     ],
-    [
-      584,
-      862
+    "name": "Франция",
+    "point": [
+      3651,
+      866
     ]
-  ],
-  "gb": [
-    "Великобритания",
-    [
+  },
+  "GA": {
+    "aliases": [
+      "Gabon",
+      "Gabonese Republic",
+      "Габон"
+    ],
+    "name": "Габон",
+    "point": [
+      3837,
+      1809
+    ]
+  },
+  "GB": {
+    "aliases": [
       "United Kingdom",
       "United Kingdom of Great Britain and Northern Ireland",
       "Великобритания"
     ],
-    [
-      542,
-      580
+    "name": "Великобритания",
+    "point": [
+      3558,
+      712
     ]
-  ],
-  "ge": [
-    "Грузия",
-    [
+  },
+  "GD": {
+    "aliases": [
+      "Grenada",
+      "Гренада"
+    ],
+    "name": "Гренада",
+    "point": [
+      2366,
+      1558
+    ]
+  },
+  "GE": {
+    "aliases": [
       "Georgia",
       "Грузия"
     ],
-    [
-      1586,
-      919
+    "name": "Грузия",
+    "point": [
+      4475,
+      963
     ]
-  ],
-  "gg": [
-    "Гернси",
-    [
+  },
+  "GG": {
+    "aliases": [
       "Bailiwick of Guernsey",
       "Guernsey",
       "Гернси"
     ],
-    [
-      490,
-      742
+    "name": "Гернси",
+    "point": [
+      3549,
+      811
     ]
-  ],
-  "gl": [
-    "Гренландия",
-    [
+  },
+  "GH": {
+    "aliases": [
+      "Ghana",
+      "Republic of Ghana",
+      "Гана"
+    ],
+    "name": "Гана",
+    "point": [
+      3579,
+      1646
+    ]
+  },
+  "GL": {
+    "aliases": [
       "Greenland",
       "Гренландия"
     ],
-    [
-      77,
-      21
+    "name": "Гренландия",
+    "point": [
+      2813,
+      314
     ]
-  ],
-  "gr": [
-    "Греция",
-    [
+  },
+  "GM": {
+    "aliases": [
+      "Republic of the Gambia",
+      "The Gambia",
+      "Гамбия"
+    ],
+    "name": "Гамбия",
+    "point": [
+      3300,
+      1527
+    ]
+  },
+  "GN": {
+    "aliases": [
+      "Guinea",
+      "Republic of Guinea",
+      "Гвинея"
+    ],
+    "name": "Гвинея",
+    "point": [
+      3400,
+      1588
+    ]
+  },
+  "GQ": {
+    "aliases": [
+      "Equatorial Guinea",
+      "Republic of Equatorial Guinea",
+      "Экваториальная Гвинея"
+    ],
+    "name": "Экваториальная Гвинея",
+    "point": [
+      3780,
+      1753
+    ]
+  },
+  "GR": {
+    "aliases": [
       "Greece",
       "Hellenic Republic",
       "Греция"
     ],
-    [
-      1052,
-      1130
+    "name": "Греция",
+    "point": [
+      4035,
+      1010
     ]
-  ],
-  "hr": [
-    "Хорватия",
-    [
+  },
+  "GS": {
+    "aliases": [
+      "South Georgia and the Islands",
+      "South Georgia and the South Sandwich Islands",
+      "Южная Георгия и Южные Сандвичевы острова"
+    ],
+    "name": "Южная Георгия и Южные Сандвичевы острова",
+    "point": [
+      2979,
+      2914
+    ]
+  },
+  "GT": {
+    "aliases": [
+      "Guatemala",
+      "Republic of Guatemala",
+      "Гватемала"
+    ],
+    "name": "Гватемала",
+    "point": [
+      1790,
+      1500
+    ]
+  },
+  "GU": {
+    "aliases": [
+      "Guam",
+      "Territory of Guam",
+      "Гуам"
+    ],
+    "name": "Гуам",
+    "point": [
+      6494,
+      1533
+    ]
+  },
+  "GW": {
+    "aliases": [
+      "Guinea-Bissau",
+      "Republic of Guinea-Bissau",
+      "Гвинея-Бисау"
+    ],
+    "name": "Гвинея-Бисау",
+    "point": [
+      3310,
+      1557
+    ]
+  },
+  "GY": {
+    "aliases": [
+      "Co-operative Republic of Guyana",
+      "Guyana",
+      "Гайана"
+    ],
+    "name": "Гайана",
+    "point": [
+      2421,
+      1698
+    ]
+  },
+  "HK": {
+    "aliases": [
+      "Hong Kong",
+      "Hong Kong Special Administrative Region, PRC",
+      "Гонконг"
+    ],
+    "name": "Гонконг",
+    "point": [
+      5882,
+      1351
+    ]
+  },
+  "HM": {
+    "aliases": [
+      "Heard I. and McDonald Islands",
+      "Heard Island and McDonald Islands",
+      "Territory of Heard Island and McDonald Islands",
+      "Остров Херд и острова Макдональд"
+    ],
+    "name": "Остров Херд и острова Макдональд",
+    "point": [
+      5070,
+      2862
+    ]
+  },
+  "HN": {
+    "aliases": [
+      "Honduras",
+      "Republic of Honduras",
+      "Гондурас"
+    ],
+    "name": "Гондурас",
+    "point": [
+      1862,
+      1504
+    ]
+  },
+  "HR": {
+    "aliases": [
       "Croatia",
       "Republic of Croatia",
       "Хорватия"
     ],
-    [
-      909,
-      922
+    "name": "Хорватия",
+    "point": [
+      3927,
+      884
     ]
-  ],
-  "hu": [
-    "Венгрия",
-    [
+  },
+  "HT": {
+    "aliases": [
+      "Haiti",
+      "Republic of Haiti",
+      "Республика Гаити"
+    ],
+    "name": "Республика Гаити",
+    "point": [
+      2156,
+      1415
+    ]
+  },
+  "HU": {
+    "aliases": [
       "Hungary",
       "Republic of Hungary",
       "Венгрия"
     ],
-    [
-      981,
-      876
+    "name": "Венгрия",
+    "point": [
+      3989,
+      858
     ]
-  ],
-  "ie": [
-    "Ирландия",
-    [
+  },
+  "ID": {
+    "aliases": [
+      "Indonesia",
+      "Republic of Indonesia",
+      "Индонезия"
+    ],
+    "name": "Индонезия",
+    "point": [
+      5638,
+      1819
+    ]
+  },
+  "IE": {
+    "aliases": [
       "Ireland",
       "Ирландия"
     ],
-    [
-      420,
-      590
+    "name": "Ирландия",
+    "point": [
+      3444,
+      738
     ]
-  ],
-  "il": [
-    "Израиль",
-    [
+  },
+  "IL": {
+    "aliases": [
       "Israel",
       "State of Israel",
       "Израиль"
     ],
-    [
-      1454,
-      1268
+    "name": "Израиль",
+    "point": [
+      4297,
+      1182
     ]
-  ],
-  "im": [
-    "остров Мэн",
-    [
+  },
+  "IM": {
+    "aliases": [
       "Isle of Man",
       "остров Мэн"
     ],
-    [
-      494,
-      573
+    "name": "остров Мэн",
+    "point": [
+      3509,
+      716
     ]
-  ],
-  "iq": [
-    "Ирак",
-    [
+  },
+  "IN": {
+    "aliases": [
+      "India",
+      "Republic of India",
+      "Индия"
+    ],
+    "name": "Индия",
+    "point": [
+      5187,
+      1346
+    ]
+  },
+  "IO": {
+    "aliases": [
+      "British Indian Ocean Territory",
+      "Британская территория в Индийском океане"
+    ],
+    "name": "Британская территория в Индийском океане",
+    "point": [
+      5027,
+      1924
+    ]
+  },
+  "IQ": {
+    "aliases": [
       "Iraq",
       "Republic of Iraq",
       "Ирак"
     ],
-    [
-      1660,
-      1197
+    "name": "Ирак",
+    "point": [
+      4465,
+      1138
     ]
-  ],
-  "ir": [
-    "Иран",
-    [
+  },
+  "IR": {
+    "aliases": [
       "Iran",
       "Islamic Republic of Iran",
       "Иран"
     ],
-    [
-      1708,
-      1073
+    "name": "Иран",
+    "point": [
+      4699,
+      1157
     ]
-  ],
-  "is": [
-    "Исландия",
-    [
+  },
+  "IS": {
+    "aliases": [
       "Iceland",
       "Republic of Iceland",
       "Исландия"
     ],
-    [
-      420,
-      148
+    "name": "Исландия",
+    "point": [
+      3227,
+      504
     ]
-  ],
-  "it": [
-    "Италия",
-    [
+  },
+  "IT": {
+    "aliases": [
       "Italian Republic",
       "Italy",
       "Италия"
     ],
-    [
-      779,
-      955
+    "name": "Италия",
+    "point": [
+      3822,
+      905
     ]
-  ],
-  "je": [
-    "Джерси",
-    [
+  },
+  "JE": {
+    "aliases": [
       "Bailiwick of Jersey",
       "Jersey",
       "Джерси"
     ],
-    [
-      498,
-      753
+    "name": "Джерси",
+    "point": [
+      3558,
+      816
     ]
-  ],
-  "jo": [
-    "Иордания",
-    [
+  },
+  "JM": {
+    "aliases": [
+      "Jamaica",
+      "Ямайка"
+    ],
+    "name": "Ямайка",
+    "point": [
+      2054,
+      1437
+    ]
+  },
+  "JO": {
+    "aliases": [
       "Hashemite Kingdom of Jordan",
       "Jordan",
       "Иордания"
     ],
-    [
-      1518,
-      1258
+    "name": "Иордания",
+    "point": [
+      4328,
+      1184
     ]
-  ],
-  "kw": [
-    "Кувейт",
-    [
+  },
+  "JP": {
+    "aliases": [
+      "Japan",
+      "Япония"
+    ],
+    "name": "Япония",
+    "point": [
+      6369,
+      1077
+    ]
+  },
+  "KE": {
+    "aliases": [
+      "Kenya",
+      "Republic of Kenya",
+      "Кения"
+    ],
+    "name": "Кения",
+    "point": [
+      4358,
+      1789
+    ]
+  },
+  "KG": {
+    "aliases": [
+      "Kyrgyz Republic",
+      "Kyrgyzstan",
+      "Киргизия"
+    ],
+    "name": "Киргизия",
+    "point": [
+      5091,
+      967
+    ]
+  },
+  "KH": {
+    "aliases": [
+      "Cambodia",
+      "Kingdom of Cambodia",
+      "Камбоджа"
+    ],
+    "name": "Камбоджа",
+    "point": [
+      5690,
+      1547
+    ]
+  },
+  "KI": {
+    "aliases": [
+      "Kiribati",
+      "Republic of Kiribati",
+      "Кирибати"
+    ],
+    "name": "Кирибати",
+    "point": [
+      452,
+      1764
+    ]
+  },
+  "KM": {
+    "aliases": [
+      "Comoros",
+      "Union of the Comoros",
+      "Коморы"
+    ],
+    "name": "Коморы",
+    "point": [
+      4466,
+      2035
+    ]
+  },
+  "KN": {
+    "aliases": [
+      "Federation of Saint Kitts and Nevis",
+      "Saint Kitts and Nevis",
+      "Сент-Китс и Невис"
+    ],
+    "name": "Сент-Китс и Невис",
+    "point": [
+      2345,
+      1453
+    ]
+  },
+  "KP": {
+    "aliases": [
+      "Dem. Rep. Korea",
+      "Democratic People's Republic of Korea",
+      "North Korea",
+      "КНДР"
+    ],
+    "name": "КНДР",
+    "point": [
+      6129,
+      1002
+    ]
+  },
+  "KR": {
+    "aliases": [
+      "Republic of Korea",
+      "South Korea",
+      "Республика Корея"
+    ],
+    "name": "Республика Корея",
+    "point": [
+      6163,
+      1072
+    ]
+  },
+  "KW": {
+    "aliases": [
       "Kuwait",
       "State of Kuwait",
       "Кувейт"
     ],
-    [
-      1796,
-      1261
+    "name": "Кувейт",
+    "point": [
+      4546,
+      1212
     ]
-  ],
-  "kz": [
-    "Казахстан",
-    [
+  },
+  "KY": {
+    "aliases": [
+      "Cayman Islands",
+      "острова Кайман"
+    ],
+    "name": "острова Кайман",
+    "point": [
+      1975,
+      1414
+    ]
+  },
+  "KZ": {
+    "aliases": [
       "Kazakhstan",
       "Republic of Kazakhstan",
       "Казахстан"
     ],
-    [
-      1676,
-      522
+    "name": "Казахстан",
+    "point": [
+      4974,
+      819
     ]
-  ],
-  "lb": [
-    "Ливан",
-    [
+  },
+  "LA": {
+    "aliases": [
+      "Lao PDR",
+      "Lao People's Democratic Republic",
+      "Laos",
+      "Лаос"
+    ],
+    "name": "Лаос",
+    "point": [
+      5651,
+      1411
+    ]
+  },
+  "LB": {
+    "aliases": [
       "Lebanese Republic",
       "Lebanon",
       "Ливан"
     ],
-    [
-      1460,
-      1233
+    "name": "Ливан",
+    "point": [
+      4320,
+      1117
     ]
-  ],
-  "li": [
-    "Лихтенштейн",
-    [
+  },
+  "LC": {
+    "aliases": [
+      "Saint Lucia",
+      "Сент-Люсия"
+    ],
+    "name": "Сент-Люсия",
+    "point": [
+      2380,
+      1522
+    ]
+  },
+  "LI": {
+    "aliases": [
       "Liechtenstein",
       "Principality of Liechtenstein",
       "Лихтенштейн"
     ],
-    [
-      749,
-      871
+    "name": "Лихтенштейн",
+    "point": [
+      3791,
+      858
     ]
-  ],
-  "lt": [
-    "Литва",
-    [
+  },
+  "LK": {
+    "aliases": [
+      "Democratic Socialist Republic of Sri Lanka",
+      "Sri Lanka",
+      "Шри-Ланка"
+    ],
+    "name": "Шри-Ланка",
+    "point": [
+      5214,
+      1648
+    ]
+  },
+  "LR": {
+    "aliases": [
+      "Liberia",
+      "Republic of Liberia",
+      "Либерия"
+    ],
+    "name": "Либерия",
+    "point": [
+      3411,
+      1671
+    ]
+  },
+  "LS": {
+    "aliases": [
+      "Kingdom of Lesotho",
+      "Lesotho",
+      "Лесото"
+    ],
+    "name": "Лесото",
+    "point": [
+      4165,
+      2390
+    ]
+  },
+  "LT": {
+    "aliases": [
       "Lithuania",
       "Republic of Lithuania",
       "Литва"
     ],
-    [
-      1059,
-      593
+    "name": "Литва",
+    "point": [
+      4082,
+      698
     ]
-  ],
-  "lu": [
-    "Люксембург",
-    [
+  },
+  "LU": {
+    "aliases": [
       "Grand Duchy of Luxembourg",
       "Luxembourg",
       "Люксембург"
     ],
-    [
-      679,
-      772
+    "name": "Люксембург",
+    "point": [
+      3722,
+      805
     ]
-  ],
-  "lv": [
-    "Латвия",
-    [
+  },
+  "LV": {
+    "aliases": [
       "Latvia",
       "Republic of Latvia",
       "Латвия"
     ],
-    [
-      1077,
-      522
+    "name": "Латвия",
+    "point": [
+      4109,
+      659
     ]
-  ],
-  "ma": [
-    "Марокко",
-    [
+  },
+  "LY": {
+    "aliases": [
+      "Libya",
+      "Ливия"
+    ],
+    "name": "Ливия",
+    "point": [
+      3960,
+      1267
+    ]
+  },
+  "MA": {
+    "aliases": [
       "Kingdom of Morocco",
       "Morocco",
       "Марокко"
     ],
-    [
-      280,
-      1221
+    "name": "Марокко",
+    "point": [
+      3456,
+      1167
     ]
-  ],
-  "mc": [
-    "Монако",
-    [
+  },
+  "MC": {
+    "aliases": [
       "Monaco",
       "Principality of Monaco",
       "Монако"
     ],
-    [
-      686,
-      980
+    "name": "Монако",
+    "point": [
+      3748,
+      925
     ]
-  ],
-  "md": [
-    "Молдавия",
-    [
+  },
+  "MD": {
+    "aliases": [
       "Moldova",
       "Republic of Moldova",
       "Молдавия"
     ],
-    [
-      1190,
-      841
+    "name": "Молдавия",
+    "point": [
+      4170,
+      851
     ]
-  ],
-  "me": [
-    "Черногория",
-    [
+  },
+  "ME": {
+    "aliases": [
       "Montenegro",
       "Черногория"
     ],
-    [
-      980,
-      1023
+    "name": "Черногория",
+    "point": [
+      3983,
+      944
     ]
-  ],
-  "mk": [
-    "Северная Македония",
-    [
+  },
+  "MF": {
+    "aliases": [
+      "Saint Martin",
+      "Saint-Martin",
+      "Saint-Martin (French part)",
+      "Сен-Мартен"
+    ],
+    "name": "Сен-Мартен",
+    "point": [
+      2339,
+      1438
+    ]
+  },
+  "MG": {
+    "aliases": [
+      "Madagascar",
+      "Republic of Madagascar",
+      "Мадагаскар"
+    ],
+    "name": "Мадагаскар",
+    "point": [
+      4534,
+      2173
+    ]
+  },
+  "MH": {
+    "aliases": [
+      "Marshall Islands",
+      "Republic of the Marshall Islands",
+      "Маршалловы Острова"
+    ],
+    "name": "Маршалловы Острова",
+    "point": [
+      7024,
+      1658
+    ]
+  },
+  "MK": {
+    "aliases": [
       "North Macedonia",
       "Republic of North Macedonia",
       "Северная Македония"
     ],
-    [
-      1043,
-      1061
+    "name": "Северная Македония",
+    "point": [
+      4031,
+      969
     ]
-  ],
-  "mt": [
-    "Мальта",
-    [
+  },
+  "ML": {
+    "aliases": [
+      "Mali",
+      "Republic of Mali",
+      "Мали"
+    ],
+    "name": "Мали",
+    "point": [
+      3559,
+      1426
+    ]
+  },
+  "MM": {
+    "aliases": [
+      "Myanmar",
+      "Republic of the Union of Myanmar",
+      "Мьянма"
+    ],
+    "name": "Мьянма",
+    "point": [
+      5516,
+      1369
+    ]
+  },
+  "MN": {
+    "aliases": [
+      "Mongolia",
+      "Монголия"
+    ],
+    "name": "Монголия",
+    "point": [
+      5683,
+      880
+    ]
+  },
+  "MO": {
+    "aliases": [
+      "Macao",
+      "Macao Special Administrative Region, PRC",
+      "Macau",
+      "Макао"
+    ],
+    "name": "Макао",
+    "point": [
+      5871,
+      1357
+    ]
+  },
+  "MP": {
+    "aliases": [
+      "Commonwealth of the Northern Mariana Islands",
+      "Northern Mariana Islands",
+      "Северные Марианские острова"
+    ],
+    "name": "Северные Марианские острова",
+    "point": [
+      6515,
+      1496
+    ]
+  },
+  "MR": {
+    "aliases": [
+      "Islamic Republic of Mauritania",
+      "Mauritania",
+      "Мавритания"
+    ],
+    "name": "Мавритания",
+    "point": [
+      3405,
+      1408
+    ]
+  },
+  "MS": {
+    "aliases": [
+      "Montserrat",
+      "Монтсеррат"
+    ],
+    "name": "Монтсеррат",
+    "point": [
+      2356,
+      1465
+    ]
+  },
+  "MT": {
+    "aliases": [
       "Malta",
       "Republic of Malta",
       "Мальта"
     ],
-    [
-      856,
-      1255
+    "name": "Мальта",
+    "point": [
+      3889,
+      1082
     ]
-  ],
-  "nl": [
-    "Нидерланды",
-    [
+  },
+  "MU": {
+    "aliases": [
+      "Mauritius",
+      "Republic of Mauritius",
+      "Маврикий"
+    ],
+    "name": "Маврикий",
+    "point": [
+      4751,
+      2206
+    ]
+  },
+  "MV": {
+    "aliases": [
+      "Maldives",
+      "Republic of Maldives",
+      "Мальдивы"
+    ],
+    "name": "Мальдивы",
+    "point": [
+      5070,
+      1717
+    ]
+  },
+  "MW": {
+    "aliases": [
+      "Malawi",
+      "Republic of Malawi",
+      "Малави"
+    ],
+    "name": "Малави",
+    "point": [
+      4272,
+      2068
+    ]
+  },
+  "MX": {
+    "aliases": [
+      "Mexico",
+      "United Mexican States",
+      "Мексика"
+    ],
+    "name": "Мексика",
+    "point": [
+      1554,
+      1322
+    ]
+  },
+  "MY": {
+    "aliases": [
+      "Malaysia",
+      "Малайзия"
+    ],
+    "name": "Малайзия",
+    "point": [
+      5877,
+      1749
+    ]
+  },
+  "MZ": {
+    "aliases": [
+      "Mozambique",
+      "Republic of Mozambique",
+      "Мозамбик"
+    ],
+    "name": "Мозамбик",
+    "point": [
+      4357,
+      2079
+    ]
+  },
+  "NA": {
+    "aliases": [
+      "Namibia",
+      "Republic of Namibia",
+      "Намибия"
+    ],
+    "name": "Намибия",
+    "point": [
+      3942,
+      2212
+    ]
+  },
+  "NC": {
+    "aliases": [
+      "New Caledonia",
+      "Новая Каледония"
+    ],
+    "name": "Новая Каледония",
+    "point": [
+      6902,
+      2221
+    ]
+  },
+  "NE": {
+    "aliases": [
+      "Niger",
+      "Republic of Niger",
+      "Нигер"
+    ],
+    "name": "Нигер",
+    "point": [
+      3790,
+      1451
+    ]
+  },
+  "NF": {
+    "aliases": [
+      "Norfolk Island",
+      "Territory of Norfolk Island",
+      "Норфолк"
+    ],
+    "name": "Норфолк",
+    "point": [
+      6959,
+      2381
+    ]
+  },
+  "NG": {
+    "aliases": [
+      "Federal Republic of Nigeria",
+      "Nigeria",
+      "Нигерия"
+    ],
+    "name": "Нигерия",
+    "point": [
+      3750,
+      1611
+    ]
+  },
+  "NI": {
+    "aliases": [
+      "Nicaragua",
+      "Republic of Nicaragua",
+      "Никарагуа"
+    ],
+    "name": "Никарагуа",
+    "point": [
+      1899,
+      1547
+    ]
+  },
+  "NL": {
+    "aliases": [
       "Kingdom of the Netherlands",
       "Netherlands",
       "Нидерланды"
     ],
-    [
-      682,
-      679
+    "name": "Нидерланды",
+    "point": [
+      3712,
+      752
     ]
-  ],
-  "no": [
-    "Норвегия",
-    [
+  },
+  "NO": {
+    "aliases": [
       "Kingdom of Norway",
       "Norway",
       "Норвегия"
     ],
-    [
-      796,
-      382
+    "name": "Норвегия",
+    "point": [
+      3794,
+      573
     ]
-  ],
-  "pl": [
-    "Польша",
-    [
+  },
+  "NP": {
+    "aliases": [
+      "Nepal",
+      "Непал"
+    ],
+    "name": "Непал",
+    "point": [
+      5273,
+      1234
+    ]
+  },
+  "NR": {
+    "aliases": [
+      "Nauru",
+      "Republic of Nauru",
+      "Науру"
+    ],
+    "name": "Науру",
+    "point": [
+      6939,
+      1810
+    ]
+  },
+  "NU": {
+    "aliases": [
+      "Niue",
+      "Ниуэ"
+    ],
+    "name": "Ниуэ",
+    "point": [
+      203,
+      2181
+    ]
+  },
+  "NZ": {
+    "aliases": [
+      "New Zealand",
+      "Новая Зеландия"
+    ],
+    "name": "Новая Зеландия",
+    "point": [
+      7056,
+      2595
+    ]
+  },
+  "OM": {
+    "aliases": [
+      "Oman",
+      "Sultanate of Oman",
+      "Оман"
+    ],
+    "name": "Оман",
+    "point": [
+      4747,
+      1358
+    ]
+  },
+  "PA": {
+    "aliases": [
+      "Panama",
+      "Republic of Panama",
+      "Панама"
+    ],
+    "name": "Панама",
+    "point": [
+      1993,
+      1626
+    ]
+  },
+  "PE": {
+    "aliases": [
+      "Peru",
+      "Republic of Peru",
+      "Перу"
+    ],
+    "name": "Перу",
+    "point": [
+      2142,
+      2060
+    ]
+  },
+  "PF": {
+    "aliases": [
+      "French Polynesia",
+      "Французская Полинезия"
+    ],
+    "name": "Французская Полинезия",
+    "point": [
+      611,
+      2153
+    ]
+  },
+  "PG": {
+    "aliases": [
+      "Independent State of Papua New Guinea",
+      "Papua New Guinea",
+      "Папуа — Новая Гвинея"
+    ],
+    "name": "Папуа — Новая Гвинея",
+    "point": [
+      6478,
+      1914
+    ]
+  },
+  "PH": {
+    "aliases": [
+      "Philippines",
+      "Republic of the Philippines",
+      "Филиппины"
+    ],
+    "name": "Филиппины",
+    "point": [
+      6049,
+      1576
+    ]
+  },
+  "PK": {
+    "aliases": [
+      "Islamic Republic of Pakistan",
+      "Pakistan",
+      "Пакистан"
+    ],
+    "name": "Пакистан",
+    "point": [
+      4971,
+      1213
+    ]
+  },
+  "PL": {
+    "aliases": [
       "Poland",
       "Republic of Poland",
       "Польша"
     ],
-    [
-      974,
-      708
+    "name": "Польша",
+    "point": [
+      3990,
+      760
     ]
-  ],
-  "pt": [
-    "Португалия",
-    [
+  },
+  "PM": {
+    "aliases": [
+      "Saint Pierre and Miquelon",
+      "Сен-Пьер и Микелон"
+    ],
+    "name": "Сен-Пьер и Микелон",
+    "point": [
+      2473,
+      859
+    ]
+  },
+  "PN": {
+    "aliases": [
+      "Pitcairn Islands",
+      "Pitcairn, Henderson, Ducie and Oeno Islands",
+      "Острова Питкэрн"
+    ],
+    "name": "Острова Питкэрн",
+    "point": [
+      1034,
+      2287
+    ]
+  },
+  "PR": {
+    "aliases": [
+      "Commonwealth of Puerto Rico",
+      "Puerto Rico",
+      "Пуэрто-Рико"
+    ],
+    "name": "Пуэрто-Рико",
+    "point": [
+      2270,
+      1435
+    ]
+  },
+  "PS": {
+    "aliases": [
+      "Palestine",
+      "West Bank and Gaza",
+      "Палестина"
+    ],
+    "name": "Палестина",
+    "point": [
+      4306,
+      1159
+    ]
+  },
+  "PT": {
+    "aliases": [
       "Portugal",
       "Portuguese Republic",
       "Португалия"
     ],
-    [
-      273,
-      1023
+    "name": "Португалия",
+    "point": [
+      3435,
+      1008
     ]
-  ],
-  "ro": [
-    "Румыния",
-    [
+  },
+  "PW": {
+    "aliases": [
+      "Palau",
+      "Republic of Palau",
+      "Палау"
+    ],
+    "name": "Палау",
+    "point": [
+      6292,
+      1650
+    ]
+  },
+  "PY": {
+    "aliases": [
+      "Paraguay",
+      "Republic of Paraguay",
+      "Парагвай"
+    ],
+    "name": "Парагвай",
+    "point": [
+      2397,
+      2233
+    ]
+  },
+  "QA": {
+    "aliases": [
+      "Qatar",
+      "State of Qatar",
+      "Катар"
+    ],
+    "name": "Катар",
+    "point": [
+      4623,
+      1295
+    ]
+  },
+  "RO": {
+    "aliases": [
       "Romania",
       "Румыния"
     ],
-    [
-      1116,
-      911
+    "name": "Румыния",
+    "point": [
+      4099,
+      885
     ]
-  ],
-  "rs": [
-    "Сербия",
-    [
+  },
+  "RS": {
+    "aliases": [
       "Republic of Serbia",
       "Serbia",
       "Сербия"
     ],
-    [
-      1019,
-      973
+    "name": "Сербия",
+    "point": [
+      4016,
+      916
     ]
-  ],
-  "ru": [
-    "Россия",
-    [
+  },
+  "RU": {
+    "aliases": [
       "Russia",
       "Russian Federation",
       "Россия"
     ],
-    [
-      1400,
-      390
+    "name": "Россия",
+    "point": [
+      4494,
+      635
     ]
-  ],
-  "sa": [
-    "Саудовская Аравия",
-    [
+  },
+  "RW": {
+    "aliases": [
+      "Republic of Rwanda",
+      "Rwanda",
+      "Руанда"
+    ],
+    "name": "Руанда",
+    "point": [
+      4202,
+      1838
+    ]
+  },
+  "SA": {
+    "aliases": [
       "Kingdom of Saudi Arabia",
       "Saudi Arabia",
       "Саудовская Аравия"
     ],
-    [
-      1648,
-      1272
+    "name": "Саудовская Аравия",
+    "point": [
+      4494,
+      1324
     ]
-  ],
-  "se": [
-    "Швеция",
-    [
+  },
+  "SB": {
+    "aliases": [
+      "Solomon Islands",
+      "Соломоновы Острова"
+    ],
+    "name": "Соломоновы Острова",
+    "point": [
+      6783,
+      1961
+    ]
+  },
+  "SC": {
+    "aliases": [
+      "Republic of Seychelles",
+      "Seychelles",
+      "Сейшельские Острова"
+    ],
+    "name": "Сейшельские Острова",
+    "point": [
+      4710,
+      1894
+    ]
+  },
+  "SD": {
+    "aliases": [
+      "Republic of the Sudan",
+      "Sudan",
+      "Судан"
+    ],
+    "name": "Судан",
+    "point": [
+      4185,
+      1473
+    ]
+  },
+  "SE": {
+    "aliases": [
       "Kingdom of Sweden",
       "Sweden",
       "Швеция"
     ],
-    [
-      943,
-      232
+    "name": "Швеция",
+    "point": [
+      3980,
+      483
     ]
-  ],
-  "si": [
-    "Словения",
-    [
+  },
+  "SG": {
+    "aliases": [
+      "Republic of Singapore",
+      "Singapore",
+      "Сингапур"
+    ],
+    "name": "Сингапур",
+    "point": [
+      5676,
+      1773
+    ]
+  },
+  "SH": {
+    "aliases": [
+      "Saint Helena",
+      "Остров Святой Елены"
+    ],
+    "name": "Остров Святой Елены",
+    "point": [
+      3486,
+      2119
+    ]
+  },
+  "SI": {
+    "aliases": [
       "Republic of Slovenia",
       "Slovenia",
       "Словения"
     ],
-    [
-      874,
-      913
+    "name": "Словения",
+    "point": [
+      3898,
+      879
     ]
-  ],
-  "sk": [
-    "Словакия",
-    [
+  },
+  "SK": {
+    "aliases": [
       "Slovak Republic",
       "Slovakia",
       "Словакия"
     ],
-    [
-      969,
-      820
+    "name": "Словакия",
+    "point": [
+      3981,
+      825
     ]
-  ],
-  "sm": [
-    "Сан-Марино",
-    [
+  },
+  "SL": {
+    "aliases": [
+      "Republic of Sierra Leone",
+      "Sierra Leone",
+      "Сьерра-Леоне"
+    ],
+    "name": "Сьерра-Леоне",
+    "point": [
+      3365,
+      1628
+    ]
+  },
+  "SM": {
+    "aliases": [
       "Republic of San Marino",
       "San Marino",
       "Сан-Марино"
     ],
-    [
-      811,
-      984
+    "name": "Сан-Марино",
+    "point": [
+      3849,
+      921
     ]
-  ],
-  "sy": [
-    "Сирия",
-    [
+  },
+  "SN": {
+    "aliases": [
+      "Republic of Senegal",
+      "Senegal",
+      "Сенегал"
+    ],
+    "name": "Сенегал",
+    "point": [
+      3304,
+      1497
+    ]
+  },
+  "SO": {
+    "aliases": [
+      "Federal Republic of Somalia",
+      "Somalia",
+      "Сомали"
+    ],
+    "name": "Сомали",
+    "point": [
+      4504,
+      1729
+    ]
+  },
+  "SR": {
+    "aliases": [
+      "Republic of Suriname",
+      "Suriname",
+      "Суринам"
+    ],
+    "name": "Суринам",
+    "point": [
+      2482,
+      1717
+    ]
+  },
+  "SS": {
+    "aliases": [
+      "Republic of South Sudan",
+      "South Sudan",
+      "Южный Судан"
+    ],
+    "name": "Южный Судан",
+    "point": [
+      4208,
+      1655
+    ]
+  },
+  "ST": {
+    "aliases": [
+      "Democratic Republic of São Tomé and Principe",
+      "São Tomé and Principe",
+      "São Tomé and Príncipe",
+      "Сан-Томе и Принсипи"
+    ],
+    "name": "Сан-Томе и Принсипи",
+    "point": [
+      3740,
+      1781
+    ]
+  },
+  "SV": {
+    "aliases": [
+      "El Salvador",
+      "Republic of El Salvador",
+      "Сальвадор"
+    ],
+    "name": "Сальвадор",
+    "point": [
+      1822,
+      1526
+    ]
+  },
+  "SX": {
+    "aliases": [
+      "Sint Maarten",
+      "Sint Maarten (Dutch part)",
+      "Синт-Мартен"
+    ],
+    "name": "Синт-Мартен",
+    "point": [
+      2339,
+      1439
+    ]
+  },
+  "SY": {
+    "aliases": [
       "Syria",
       "Syrian Arab Republic",
       "Сирия"
     ],
-    [
-      1515,
-      1186
+    "name": "Сирия",
+    "point": [
+      4366,
+      1100
     ]
-  ],
-  "tm": [
-    "Туркмения",
-    [
+  },
+  "SZ": {
+    "aliases": [
+      "Eswatini",
+      "Kingdom of eSwatini",
+      "Эсватини"
+    ],
+    "name": "Эсватини",
+    "point": [
+      4229,
+      2331
+    ]
+  },
+  "TC": {
+    "aliases": [
+      "Turks and Caicos Islands",
+      "Тёркс и Кайкос"
+    ],
+    "name": "Тёркс и Кайкос",
+    "point": [
+      2165,
+      1364
+    ]
+  },
+  "TD": {
+    "aliases": [
+      "Chad",
+      "Republic of Chad",
+      "Чад"
+    ],
+    "name": "Чад",
+    "point": [
+      3973,
+      1497
+    ]
+  },
+  "TF": {
+    "aliases": [
+      "French Southern and Antarctic Lands",
+      "Territory of the French Southern and Antarctic Lands",
+      "Французские Южные и Антарктические территории"
+    ],
+    "name": "Французские Южные и Антарктические территории",
+    "point": [
+      4982,
+      2786
+    ]
+  },
+  "TG": {
+    "aliases": [
+      "Togo",
+      "Togolese Republic",
+      "Того"
+    ],
+    "name": "Того",
+    "point": [
+      3621,
+      1624
+    ]
+  },
+  "TH": {
+    "aliases": [
+      "Kingdom of Thailand",
+      "Thailand",
+      "Таиланд"
+    ],
+    "name": "Таиланд",
+    "point": [
+      5621,
+      1491
+    ]
+  },
+  "TJ": {
+    "aliases": [
+      "Republic of Tajikistan",
+      "Tajikistan",
+      "Таджикистан"
+    ],
+    "name": "Таджикистан",
+    "point": [
+      5052,
+      1036
+    ]
+  },
+  "TL": {
+    "aliases": [
+      "Democratic Republic of Timor-Leste",
+      "East Timor",
+      "Timor-Leste",
+      "Восточный Тимор"
+    ],
+    "name": "Восточный Тимор",
+    "point": [
+      6117,
+      1976
+    ]
+  },
+  "TM": {
+    "aliases": [
       "Turkmenistan",
       "Туркмения"
     ],
-    [
-      1788,
-      824
+    "name": "Туркмения",
+    "point": [
+      4774,
+      1003
     ]
-  ],
-  "tn": [
-    "Тунис",
-    [
+  },
+  "TN": {
+    "aliases": [
       "Republic of Tunisia",
       "Tunisia",
       "Тунис"
     ],
-    [
-      722,
-      1239
+    "name": "Тунис",
+    "point": [
+      3780,
+      1126
     ]
-  ],
-  "tr": [
-    "Турция",
-    [
+  },
+  "TO": {
+    "aliases": [
+      "Kingdom of Tonga",
+      "Tonga",
+      "Тонга"
+    ],
+    "name": "Тонга",
+    "point": [
+      97,
+      2224
+    ]
+  },
+  "TR": {
+    "aliases": [
       "Republic of Turkey",
       "Turkey",
       "Турция"
     ],
-    [
-      1386,
-      1077
+    "name": "Турция",
+    "point": [
+      4290,
+      1013
     ]
-  ],
-  "ua": [
-    "Украина",
-    [
+  },
+  "TT": {
+    "aliases": [
+      "Republic of Trinidad and Tobago",
+      "Trinidad and Tobago",
+      "Тринидад и Тобаго"
+    ],
+    "name": "Тринидад и Тобаго",
+    "point": [
+      2382,
+      1580
+    ]
+  },
+  "TV": {
+    "aliases": [
+      "Tuvalu",
+      "Тувалу"
+    ],
+    "name": "Тувалу",
+    "point": [
+      7184,
+      1970
+    ]
+  },
+  "TW": {
+    "aliases": [
+      "Taiwan",
+      "Тайвань"
+    ],
+    "name": "Тайвань",
+    "point": [
+      6017,
+      1327
+    ]
+  },
+  "TZ": {
+    "aliases": [
+      "Tanzania",
+      "United Republic of Tanzania",
+      "Танзания"
+    ],
+    "name": "Танзания",
+    "point": [
+      4299,
+      1921
+    ]
+  },
+  "UA": {
+    "aliases": [
       "Ukraine",
       "Украина"
     ],
-    [
-      1256,
-      747
+    "name": "Украина",
+    "point": [
+      4243,
+      806
     ]
-  ],
-  "va": [
-    "Ватикан",
-    [
-      "Holy See",
+  },
+  "UG": {
+    "aliases": [
+      "Republic of Uganda",
+      "Uganda",
+      "Уганда"
+    ],
+    "name": "Уганда",
+    "point": [
+      4259,
+      1761
+    ]
+  },
+  "US": {
+    "aliases": [
+      "United States",
+      "United States of America",
+      "США"
+    ],
+    "name": "США",
+    "point": [
+      1650,
+      1009
+    ]
+  },
+  "UY": {
+    "aliases": [
+      "Oriental Republic of Uruguay",
+      "Uruguay",
+      "Уругвай"
+    ],
+    "name": "Уругвай",
+    "point": [
+      2481,
+      2459
+    ]
+  },
+  "UZ": {
+    "aliases": [
+      "Republic of Uzbekistan",
+      "Uzbekistan",
+      "Узбекистан"
+    ],
+    "name": "Узбекистан",
+    "point": [
+      4880,
+      966
+    ]
+  },
+  "VA": {
+    "aliases": [
       "State of the Vatican City",
       "Vatican",
       "Vatican City",
       "Ватикан"
     ],
-    [
-      808,
-      1053
+    "name": "Ватикан",
+    "point": [
+      3849,
+      962
     ]
-  ],
-  "xk": [
-    "Республика Косово",
-    [
-      "Kosovo",
-      "Republic of Kosovo",
-      "Республика Косово"
+  },
+  "VC": {
+    "aliases": [
+      "Saint Vincent and the Grenadines",
+      "Сент-Винсент и Гренадины"
     ],
-    [
-      1024,
-      1027
+    "name": "Сент-Винсент и Гренадины",
+    "point": [
+      2373,
+      1538
     ]
-  ]
+  },
+  "VE": {
+    "aliases": [
+      "Bolivarian Republic of Venezuela",
+      "Venezuela",
+      "Венесуэла"
+    ],
+    "name": "Венесуэла",
+    "point": [
+      2308,
+      1656
+    ]
+  },
+  "VG": {
+    "aliases": [
+      "British Virgin Islands",
+      "Британские Виргинские острова"
+    ],
+    "name": "Британские Виргинские острова",
+    "point": [
+      2307,
+      1431
+    ]
+  },
+  "VI": {
+    "aliases": [
+      "United States Virgin Islands",
+      "Virgin Islands of the United States",
+      "Американские Виргинские острова"
+    ],
+    "name": "Американские Виргинские острова",
+    "point": [
+      2304,
+      1445
+    ]
+  },
+  "VN": {
+    "aliases": [
+      "Socialist Republic of Vietnam",
+      "Vietnam",
+      "Вьетнам"
+    ],
+    "name": "Вьетнам",
+    "point": [
+      5708,
+      1366
+    ]
+  },
+  "VU": {
+    "aliases": [
+      "Republic of Vanuatu",
+      "Vanuatu",
+      "Вануату"
+    ],
+    "name": "Вануату",
+    "point": [
+      6938,
+      2107
+    ]
+  },
+  "WF": {
+    "aliases": [
+      "Wallis and Futuna",
+      "Wallis and Futuna Islands",
+      "Уоллис и Футуна"
+    ],
+    "name": "Уоллис и Футуна",
+    "point": [
+      37,
+      2086
+    ]
+  },
+  "WS": {
+    "aliases": [
+      "Independent State of Samoa",
+      "Samoa",
+      "Самоа"
+    ],
+    "name": "Самоа",
+    "point": [
+      151,
+      2073
+    ]
+  },
+  "YE": {
+    "aliases": [
+      "Republic of Yemen",
+      "Yemen",
+      "Йемен"
+    ],
+    "name": "Йемен",
+    "point": [
+      4517,
+      1493
+    ]
+  },
+  "ZA": {
+    "aliases": [
+      "Republic of South Africa",
+      "South Africa",
+      "ЮАР"
+    ],
+    "name": "ЮАР",
+    "point": [
+      4073,
+      2394
+    ]
+  },
+  "ZM": {
+    "aliases": [
+      "Republic of Zambia",
+      "Zambia",
+      "Замбия"
+    ],
+    "name": "Замбия",
+    "point": [
+      4128,
+      2093
+    ]
+  },
+  "ZW": {
+    "aliases": [
+      "Republic of Zimbabwe",
+      "Zimbabwe",
+      "Зимбабве"
+    ],
+    "name": "Зимбабве",
+    "point": [
+      4199,
+      2178
+    ]
+  }
 }

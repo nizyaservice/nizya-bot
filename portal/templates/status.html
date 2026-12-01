@@ -1,95 +1,17 @@
 {% extends "base.html" %}
-{% import "_icons.html" as i %}
-{% from "_parts.html" import pagehead, note, empty %}
-{% block title %}Статус серверов — {{ brand_name }}{% endblock %}
-{% block description %}Состояние серверов {{ brand_name }} по данным панели Remnawave.{% endblock %}
+{% from "_parts.html" import pagehead %}
+{% block title %}Серверы — {{ brand_name }}{% endblock %}
+{% block description %}Карта стран и доступность VPN-серверов {{ brand_name }} по данным Remnawave.{% endblock %}
 {% block page_class %}page--wide{% endblock %}
 {% block styles %}
-  {% if countries %}<link rel="stylesheet" href="/static/img/status-map/flags.css">{% endif %}
+  <link rel="stylesheet" href="/static/server-map.css">
+  <script type="module" src="/static/server-map.js"></script>
 {% endblock %}
 
-{% macro server_card(server) %}
-  <div class="server{% if server.is_online %} server--up{% elif server.is_online is sameas false %} server--down{% endif %}">
-    {% if server.flag %}<span class="server__flag" aria-hidden="true">{{ server.flag }}</span>{% endif %}
-    <span class="server__name">{{ server.display_name or server.name }}</span>
-    <span class="server__state">
-      {% if server.is_disabled %}отключён
-      {% elif server.is_online %}в сети
-      {% elif server.is_online is none %}нет данных
-      {% else %}вне сети{% endif %}
-    </span>
-  </div>
-{% endmacro %}
-
 {% block content %}
-<div class="stack">
-
-  {{ pagehead('Статус серверов', 'Имена из подписки и состояние связанных узлов по данным Remnawave.', 'status') }}
-
-  {% if disabled %}
-    {{ note('Сервис не публикует статус узлов.', 'info') }}
-
-  {% elif unknown %}
-    <section class="card card--lg card--art">
-      {% call empty('oops', 'Данных сейчас нет', 'Статус узлов временно недоступен. Обновите страницу через минуту.') %}
-        <div class="btn-row">
-          <a class="btn btn--ghost" href="/status">Обновить</a>
-        </div>
-      {% endcall %}
-    </section>
-
-  {% else %}
-    <section class="card status-card">
-      {% if total %}
-        <div class="status-summary">
-          <span class="badge {{ 'badge--ok' if online_count == total else 'badge--warn' }}">
-            <span class="dot"></span>
-            {% if online_count == total %}Все {{ total }} в сети
-            {% elif offline_count %}{{ offline_count }} из {{ total }} вне сети
-            {% else %}Статус известен для {{ online_count }} из {{ total }}{% endif %}
-          </span>
-          {% if unknown_count %}<span class="muted small">{{ unknown_count }} без данных</span>{% endif %}
-          <span class="muted small">
-            {{ online_count }} {{ online_count|plural('хост в сети', 'хоста в сети', 'хостов в сети') }}
-          </span>
-          <a class="small" href="/status">{{ i.icon('refresh') }} Обновить</a>
-        </div>
-      {% endif %}
-
-      <div class="status-map">
-        {% for country in countries %}
-          <span class="status-map__flag status-map__flag--{{ country.code }}" aria-hidden="true"></span>
-        {% endfor %}
-        <img class="status-map__outlines" src="/static/img/status-map/outlines.webp" width="1800" height="1280"
-             alt="Карта Европы{% if countries %}. Страны с серверами — {{ countries|map(attribute='name')|join(', ') }}{% endif %}">
-        {% if countries %}
-          <svg class="status-map__labels" viewBox="0 0 1800 1280" aria-hidden="true">
-            {% for country in countries %}
-              {% set left = country.x < 900 %}
-              <g>
-                <title>{% for host in country.hosts %}{{ host.display_name or host.name }} — {{ 'отключён' if host.is_disabled else 'в сети' if host.is_online else 'нет данных' if host.is_online is none else 'вне сети' }}{{ ', ' if not loop.last }}{% endfor %}</title>
-                <polyline points="{{ country.x }},{{ country.y }} {{ 340 if left else 1460 }},{{ country.label_y }} {{ 32 if left else 1768 }},{{ country.label_y }}"/>
-                <text x="{{ 32 if left else 1768 }}" y="{{ country.label_y - 6 }}" text-anchor="{{ 'start' if left else 'end' }}">{{ country.name }}</text>
-              </g>
-            {% endfor %}
-          </svg>
-        {% endif %}
-      </div>
-    </section>
-
-    {% if other_servers %}
-      <section class="status-section" aria-labelledby="other-servers">
-        <h2 id="other-servers">Дополнительные серверы</h2>
-        <div class="servers">
-          {% for server in other_servers %}{{ server_card(server) }}{% endfor %}
-        </div>
-      </section>
-    {% endif %}
-
-    {% if not countries and not other_servers %}
-      {{ note('В панели пока нет хостов для публикации.', 'info') }}
-    {% endif %}
-  {% endif %}
-
+<div class="stack" id="server-status">
+  {{ pagehead('Серверы', 'География и доступность VPN-серверов.', 'status') }}
+  <div class="stack" data-status-content>{% include "_server_status.html" %}</div>
+  <span class="small muted" data-feedback role="status"></span>
 </div>
 {% endblock %}

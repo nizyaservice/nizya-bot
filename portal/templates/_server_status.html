@@ -1,0 +1,95 @@
+{% import "_icons.html" as i %}
+{% from "_parts.html" import note, empty %}
+{% macro server_state(server) -%}
+  <span class="server-state{% if server.disabled or server.online is sameas false %} server-state--down{% elif server.online %} server-state--up{% endif %}">
+    {% if server.disabled %}отключён{% elif server.online %}в сети{% elif server.online is none %}нет данных{% else %}вне сети{% endif %}
+  </span>
+{%- endmacro %}
+
+{% macro refresh() %}
+  <a class="btn btn--ghost btn--sm" href="/status" data-refresh>{{ i.icon('refresh') }} <span>Обновить</span></a>
+{% endmacro %}
+
+  {% if disabled %}
+    {{ note('Сервис не публикует статус узлов.', 'info') }}
+  {% elif unknown %}
+    <section class="card card--lg card--art" data-status-unavailable>
+      {% call empty('oops', 'Данных сейчас нет', 'Статус узлов временно недоступен. Попробуйте обновить список.') %}
+        {{ refresh() }}
+      {% endcall %}
+    </section>
+  {% elif not groups %}
+    <section class="card">
+      {% call empty('status', 'Серверов пока нет', 'Здесь появятся серверы, опубликованные в подписке.') %}
+        {{ refresh() }}
+      {% endcall %}
+    </section>
+  {% else %}
+    <div class="status-summary">
+      <span class="badge {{ 'badge--ok' if online_count == total else 'badge--warn' }}">
+        <span class="dot"></span>
+        {% if online_count == total %}Все {{ total }} в сети
+        {% elif offline_count %}{{ offline_count }} из {{ total }} вне сети
+        {% else %}В сети {{ online_count }} из {{ total }}{% endif %}
+      </span>
+      {% if unknown_count %}<span class="muted small">{{ unknown_count }} без данных</span>{% endif %}
+      {{ refresh() }}
+    </div>
+
+    <section class="server-explorer" aria-label="Карта и список серверов">
+      <div class="server-directory">
+        <header>
+          <h2>Список серверов</h2>
+          <p class="muted small">{{ total }} {{ total|plural('сервер', 'сервера', 'серверов') }} · {{ countries|length }} {{ countries|length|plural('страна', 'страны', 'стран') }}</p>
+          <input class="input" type="search" data-search aria-label="Поиск по серверу или стране" placeholder="Найти сервер или страну" hidden>
+        </header>
+        <div class="server-list">
+          {% for group in groups %}
+            <details class="server-group" data-code="{{ group.code }}" data-name="{{ group.name }}" open>
+              <summary>
+                <span aria-hidden="true">{{ group.flag or '—' }}</span>
+                <span>{{ group.name }}</span><small>{{ group.servers|length }}</small>{{ i.icon('chevron') }}
+              </summary>
+              {% for server in group.servers %}
+                <button class="server-row" type="button" aria-pressed="false">
+                  <span class="server-name">{{ server.name }}</span>{{ server_state(server) }}
+                </button>
+              {% endfor %}
+            </details>
+          {% endfor %}
+          <p class="muted" data-no-results hidden role="status">Ничего не найдено</p>
+        </div>
+      </div>
+
+      <div class="map-panel">
+        <div class="map-heading">{{ i.icon('globe') }} Карта мира</div>
+        <svg class="map-canvas" tabindex="0" aria-label="Карта мира. Стрелки перемещают карту, плюс и минус меняют масштаб.">
+          <svg data-geography viewBox="0 0 7200 3600" width="100%" height="100%">
+            <use class="land" href="/static/img/status-map/world.svg#world"/>
+            {% for group in countries %}
+              <use class="mapped-land" data-code="{{ group.code }}" href="/static/img/status-map/world.svg#{{ group.code }}"/>
+            {% endfor %}
+          </svg>
+          <g class="map-leaders" aria-hidden="true"></g>
+          {% for group in countries %}
+            <g class="map-marker" data-code="{{ group.code }}" data-x="{{ group.point[0] }}" data-y="{{ group.point[1] }}"
+               role="button" tabindex="0" aria-label="{{ group.name }}, серверов {{ group.servers|length }}" aria-pressed="false">
+              <circle r="14"></circle><text y="1">{{ group.servers|length }}</text>
+            </g>
+          {% endfor %}
+        </svg>
+        <div class="map-controls" hidden>
+          <button class="map-pan-toggle" type="button" aria-label="Перемещать карту пальцем" title="Перемещать карту пальцем" aria-pressed="false">{{ i.icon('move') }}</button>
+          <button type="button" data-map-action="in" aria-label="Приблизить" title="Приблизить">+</button>
+          <button type="button" data-map-action="out" aria-label="Отдалить" title="Отдалить">−</button>
+          <button type="button" data-map-action="reset" aria-label="Исходный вид" title="Исходный вид">{{ i.icon('globe') }}</button>
+        </div>
+        <div class="map-caption">{% if countries %}<span class="map-key"></span> Страны с серверами{% else %}Страны серверов пока не определены{% endif %}</div>
+        <div class="map-popover" hidden aria-label="Информация о серверах">
+          <button class="map-close" type="button" aria-label="Закрыть карточку">×</button>
+          <strong class="map-popover-title"></strong>
+          <div class="map-popover-body"></div>
+        </div>
+      </div>
+    </section>
+  {% endif %}

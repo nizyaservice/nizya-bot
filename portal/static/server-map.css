@@ -1,0 +1,115 @@
+.status-summary, .map-heading, .map-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.status-summary { flex-wrap: wrap; }
+.status-summary a { margin-left: auto; }
+.server-explorer {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+  height: clamp(440px, 65vh, 680px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.server-directory { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.server-directory header { padding: 18px 16px 14px; border-bottom: 1px solid var(--line); }
+.server-directory h2 { font-size: 19px; }
+.server-directory input { margin-top: 12px; }
+.server-list { padding: 6px 10px 12px; overflow: auto; scrollbar-color: var(--line) transparent; }
+.server-group { padding: 4px 0 8px; border-bottom: 1px solid var(--line-soft); }
+.server-group summary {
+  display: flex; gap: 8px; align-items: center; padding: 10px 6px;
+  cursor: pointer; list-style: none; font-weight: 650;
+}
+.server-group summary::-webkit-details-marker { display: none; }
+.server-group.is-active summary { color: var(--brand-bright); }
+.server-group small { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.server-group summary svg { width: 14px; height: 14px; color: var(--muted); }
+.server-group[open] summary svg { transform: rotate(90deg); }
+.server-row {
+  display: grid; width: 100%; gap: 3px; padding: 8px 12px;
+  text-align: left; background: transparent; color: var(--text-dim);
+  border: 0; border-radius: var(--radius-sm); font: inherit; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.server-name { overflow-wrap: anywhere; font-weight: 550; font-size: 14px; }
+.server-row:hover, .server-row.is-preview { background: var(--surface-2); color: var(--text); }
+.server-row[aria-pressed=true] { background: var(--brand-wash); box-shadow: inset 3px 0 var(--brand-bright); }
+.server-state { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
+.server-state::before, .map-key {
+  content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor;
+}
+.server-state--up { color: var(--lime); }
+.server-state--down { color: var(--danger); }
+.map-panel {
+  position: relative; overflow: hidden; min-width: 0; isolation: isolate;
+  background: var(--bg); border-left: 1px solid var(--line);
+}
+.map-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y pinch-zoom; }
+.map-canvas.is-dragging { cursor: grabbing; }
+.land { fill: var(--surface-2); stroke: var(--muted); stroke-width: .55; }
+.mapped-land { fill: var(--brand-dim); stroke: var(--brand-bright); stroke-width: .85; transition: fill .16s; }
+.mapped-land.is-preview, .mapped-land.is-selected { fill: var(--brand-bright); }
+.map-marker { visibility: hidden; cursor: pointer; outline: none; }
+.map-marker circle { fill: var(--lime); stroke: var(--bg); stroke-width: 2; transition: fill .15s; }
+.map-marker text {
+  text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+  fill: var(--bg); font-size: 12px; font-weight: 750;
+}
+.map-marker.is-preview circle, .map-marker[aria-pressed=true] circle, .map-marker:focus-visible circle {
+  fill: var(--lime-bright); stroke: var(--text); stroke-width: 3;
+}
+.map-leaders { pointer-events: none; stroke: var(--lime); stroke-width: 1; }
+.map-heading, .map-caption, .map-controls, .map-popover { position: absolute; }
+.map-heading, .map-caption {
+  pointer-events: none; left: 12px; padding: 6px 10px; border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text-dim); font-size: 13px;
+}
+.map-heading { top: 12px; font-weight: 650; }
+.map-heading svg, .map-controls svg { width: 18px; height: 18px; }
+.map-caption { bottom: 12px; }
+.map-key { color: var(--brand-bright); }
+.map-controls {
+  display: flex; top: 12px; right: 12px; border-radius: var(--radius-sm);
+  overflow: hidden; border: 1px solid var(--line);
+}
+.map-controls button, .map-close {
+  display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 21px; cursor: pointer;
+}
+.map-controls button:hover, .map-close:hover { background: var(--surface-3); }
+.map-controls button:focus-visible { outline-offset: -3px; }
+.map-popover {
+  z-index: 1; width: max-content; min-width: min(185px, 90%); max-width: min(275px, 94%);
+  max-height: 60%; overflow: auto; padding: 13px; overflow-wrap: anywhere;
+  border: 1px solid var(--brand-edge); border-radius: var(--radius); background: var(--surface);
+  box-shadow: var(--shadow-soft); animation: map-appear .14s ease-out;
+}
+.map-close { float: right; width: 28px; height: 28px; border-radius: 50%; margin: -4px -4px 0 6px; }
+.map-popover-title { display: block; font-size: 14px; color: var(--text-dim); }
+.map-popover-body { display: grid; gap: 5px; margin-top: 6px; clear: both; }
+.map-option { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.server-explorer [hidden] { display: none; }
+@keyframes map-appear { from { opacity: 0; } }
+@media (width <= 1024px) {
+  .server-explorer { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .map-panel { grid-row: 1; height: clamp(275px, 42svh, 460px); border: 0; border-bottom: 1px solid var(--line); }
+  .server-list { max-height: 60svh; }
+  .map-controls button { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .server-explorer * { animation: none; transition: none; }
+}
+.map-canvas > svg { width: 100%; height: 100%; }
+/* На сенсорном экране вертикальный жест прокручивает страницу. После включения
+   перемещения карта принимает жесты во всех направлениях. */
+.map-controls .map-pan-toggle { display: none; }
+@media (pointer: coarse) {
+  .map-controls .map-pan-toggle { display: grid; }
+  .map-pan-toggle[aria-pressed=true] { color: var(--lime); background: var(--surface-3); }
+  .map-canvas.touch-pan { touch-action: none; }
+}
+[data-feedback]:empty { display: none; }
