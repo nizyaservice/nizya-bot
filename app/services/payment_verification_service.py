@@ -32,6 +32,7 @@ from app.database.models import (
     KassaAiPayment,
     LavaPayment,
     MulenPayPayment,
+    OverpayPayment,
     Pal24Payment,
     ParityPayPayment,
     PaymentMethod,
@@ -1568,8 +1569,9 @@ async def get_payment_record(
             expires_at=getattr(payment, 'expires_at', None),
         )
 
-    if method == PaymentMethod.ROLLYPAY:
-        payment = await db.get(RollyPayPayment, local_payment_id)
+    if method in {PaymentMethod.ROLLYPAY, PaymentMethod.OVERPAY}:
+        model = OverpayPayment if method == PaymentMethod.OVERPAY else RollyPayPayment
+        payment = await db.get(model, local_payment_id)
         if not payment:
             return None
         await db.refresh(payment, attribute_names=['user'])

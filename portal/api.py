@@ -150,10 +150,19 @@ class CabinetApi:
 
     async def payment_methods(self, token: str) -> Any:
         """Способы оплаты, разрешённые этому человеку, с лимитами суммы."""
-        return await self._call('GET', '/balance/payment-methods', token=token)
+        return await self._call('GET', '/balance/payment-methods?include_support=true', token=token)
 
     async def topup(self, token: str, amount_kopeks: int, method: str, option: str | None = None) -> Any:
         """Создать платёж на пополнение; в ответе ссылка на оплату."""
+        if method == 'telegram_stars':
+            invoice = await self._call(
+                'POST', '/balance/stars-invoice', json={'amount_kopeks': amount_kopeks}, token=token
+            )
+            return {
+                'payment_url': invoice['invoice_url'],
+                'amount_kopeks': invoice['amount_kopeks'],
+                'stars_amount': invoice['stars_amount'],
+            }
         payload: dict[str, Any] = {'amount_kopeks': amount_kopeks, 'payment_method': method}
         if option:
             payload['payment_option'] = option

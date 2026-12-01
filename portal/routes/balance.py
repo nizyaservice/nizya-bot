@@ -115,7 +115,13 @@ async def topup_start(
     check_csrf(session, csrf_token)
 
     methods = await _methods(session, store, api)
-    chosen = next((item for item in methods if item.get('id') == method), None)
+    # Одно значение radio однозначно задаёт провайдера и вариант, в том числе без JS.
+    selection = f'{method}:{option}' if option else method
+    chosen = next((item for item in methods if item['choice'] == selection and item['payable']), None)
+    if chosen is None and not option and ':' not in method:
+        # Уже открытая форма предыдущей версии отправляет только ID провайдера.
+        chosen = next((item for item in methods if item['id'] == method and item['payable']), None)
+    method = chosen['choice'] if chosen else selection
     if chosen is None:
         return render(
             request,
@@ -154,7 +160,7 @@ async def topup_start(
         )
 
     async def call(token: str) -> Any:
-        return await api.topup(token, amount_kopeks, method, option.strip() or None)
+        return await api.topup(token, amount_kopeks, chosen['id'], chosen['option'])
 
     try:
         payment = await with_fresh_token(session, store, api, call)
@@ -174,13 +180,14 @@ async def topup_start(
         'balance_pay.html',
         {
             'payment': data,
-            'method': method,
-            'method_name': chosen.get('name') or method,
+            'method': 'freekassa' if chosen['id'] in {'freekassa_sbp', 'freekassa_card'} else chosen['id'],
+            'method_name': chosen['name'],
         },
         session=session,
     )
 
 
+@router.get('/balance/top-up/result/{method}', response_class=HTMLResponse)
 @router.get('/balance/top-up/result', response_class=HTMLResponse)
 async def topup_result(
     request: Request,
@@ -214,7 +221,7 @@ async def topup_result(
         )
 
     data = latest if isinstance(latest, dict) else {}
-    identifier = data.get('identifier')
+    identifier = data.get('id')
     if not identifier:
         return render(request, 'balance_status.html', {'message': None, 'payment': data}, session=session)
 
@@ -274,7 +281,26 @@ async def _methods(session: Session, store: SessionStore, api: CabinetApi) -> li
     payload = await with_fresh_token(session, store, api, api.payment_methods)
     if not isinstance(payload, list):
         return []
-    return [item for item in payload if isinstance(item, dict) and item.get('id')]
+    choices = []
+    for item in payload:
+        if not isinstance(item, dict) or not item.get('id'):
+            continue
+        provider = item['id']
+        for variant in item.get('options') or [None]:
+            option = str(variant['id']) if variant else None
+            name = item.get('name') or provider
+            if variant:
+                name = f'{variant["name"]} · {name}'
+            choices.append(
+                {
+                    **item,
+                    'choice': f'{provider}:{option}' if option else provider,
+                    'option': option,
+                    'name': name,
+                    'payable': item.get('is_available', True) and not item.get('contact_url'),
+                }
+            )
+    return choices
 
 
 def _preset(raw: str) -> str:

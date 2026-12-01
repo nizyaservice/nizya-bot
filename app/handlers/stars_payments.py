@@ -1,4 +1,5 @@
 import html
+import re
 from decimal import ROUND_HALF_UP, Decimal
 
 import structlog
@@ -7,7 +8,7 @@ from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.database.crud.user import get_user_by_telegram_id
+from app.database.crud.user import get_user_by_id, get_user_by_telegram_id
 from app.external.telegram_stars import TelegramStarsService
 from app.localization.loader import DEFAULT_LANGUAGE
 from app.localization.texts import Texts, get_texts
@@ -468,6 +469,14 @@ async def _handle_guest_purchase_payment(
         )
 
 
+async def _stars_recipient(db: AsyncSession, telegram_id: int, payload: str):
+    """Счёт кабинета содержит ID владельца баланса, включая аккаунт по почте."""
+    invoice = re.fullmatch(r'balance_topup_([0-9]+)_[0-9]+_[0-9]+', payload or '')
+    if invoice:
+        return await get_user_by_id(db, int(invoice[1]))
+    return await get_user_by_telegram_id(db, telegram_id)
+
+
 async def handle_pre_checkout_query(query: types.PreCheckoutQuery):
     texts = get_texts(DEFAULT_LANGUAGE)
 
@@ -496,7 +505,10 @@ async def handle_pre_checkout_query(query: types.PreCheckoutQuery):
             from app.database.database import AsyncSessionLocal
 
             async with AsyncSessionLocal() as db:
-                user = await get_user_by_telegram_id(db, query.from_user.id)
+                user = await _stars_recipient(db, query.from_user.id, query.invoice_payload)
+                if user and query.invoice_payload.startswith('balance_') and getattr(user, 'restriction_topup', False):
+                    await query.answer(ok=False, error_message='Пополнение баланса ограничено.')
+                    return
                 if not user:
                     logger.warning('Пользователь не найден в БД', from_user_id=query.from_user.id)
                     await query.answer(
@@ -548,7 +560,7 @@ async def handle_successful_payment(message: types.Message, db: AsyncSession, st
             telegram_payment_charge_id=payment.telegram_payment_charge_id,
         )
 
-        user = await get_user_by_telegram_id(db, user_id)
+        user = await _stars_recipient(db, user_id, payment.invoice_payload)
         texts = get_texts(user.language if user and user.language else DEFAULT_LANGUAGE)
 
         if not user:
@@ -599,6 +611,23 @@ async def handle_successful_payment(message: types.Message, db: AsyncSession, st
             return
 
         payment_service = PaymentService(message.bot)
+
+        # У счёта кабинета плательщик в Telegram может отличаться от владельца
+        # баланса. Не показываем плательщику персональное меню получателя.
+        if user.telegram_id != message.from_user.id:
+            credited = await payment_service.process_stars_payment(
+                db=db,
+                user_id=user.id,
+                stars_amount=payment.total_amount,
+                payload=payment.invoice_payload,
+                telegram_payment_charge_id=payment.telegram_payment_charge_id,
+            )
+            await message.answer(
+                'Оплата получена. Баланс аккаунта, выставившего счёт, пополнен.'
+                if credited
+                else 'Не удалось зачислить платёж. Обратитесь в поддержку.'
+            )
+            return
 
         state_data = await state.get_data()
         prompt_message_id = state_data.get('stars_prompt_message_id')

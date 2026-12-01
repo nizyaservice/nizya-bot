@@ -147,6 +147,7 @@ async def get_transactions(
 async def get_payment_methods(
     user: User = Depends(get_current_cabinet_user),
     db: AsyncSession = Depends(get_cabinet_db),
+    include_support: bool = False,
 ):
     """Get available payment methods for the current user.
 
@@ -158,6 +159,9 @@ async def get_payment_methods(
     - Sub-options filtering (sub_options)
     - User filters (user_type_filter, first_topup_filter, promo_group_filter)
     """
+    if getattr(user, 'restriction_topup', False):
+        return []
+
     # Check if this is user's first topup
     from sqlalchemy import exists
 
@@ -218,15 +222,28 @@ async def get_payment_methods(
             PaymentMethodResponse(
                 id=method_id,
                 name=method_data['name'],
-                description=method_data.get('description'),
+                description=(
+                    'Для оплаты через Tribute привяжите Telegram к аккаунту.'
+                    if method_id == 'tribute' and not user.telegram_id
+                    else method_data.get('description')
+                ),
                 min_amount_kopeks=method_data['min_amount_kopeks'],
                 max_amount_kopeks=method_data['max_amount_kopeks'],
-                is_available=True,
+                is_available=method_id != 'tribute' or bool(user.telegram_id),
                 options=options,
                 quick_amounts=method_data.get('quick_amounts') or [],
                 open_url_direct=bool(method_data.get('open_url_direct', False)),
             )
         )
+
+    if include_support and settings.is_support_topup_enabled():
+        contact = settings.get_support_contact_url()
+        if contact:
+            methods.append(
+                PaymentMethodResponse(
+                    id='support', name='Через поддержку', contact_url=contact, min_amount_kopeks=0, max_amount_kopeks=0
+                )
+            )
 
     return methods
 
@@ -246,6 +263,13 @@ async def create_stars_invoice(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail='Telegram Stars payments are not enabled',
         )
+
+    available = await get_payment_methods(user=user, db=db)
+    method = next((item for item in available if item.id == 'telegram_stars'), None)
+    if method is None:
+        raise HTTPException(status_code=403, detail='Пополнение через Telegram Stars недоступно.')
+    if not method.min_amount_kopeks <= request.amount_kopeks <= method.max_amount_kopeks:
+        raise HTTPException(status_code=400, detail='Сумма вне лимитов Telegram Stars.')
 
     # Validate amount
     if request.amount_kopeks < 100:
@@ -352,9 +376,18 @@ async def create_topup(
             detail=f'Maximum amount is {method.max_amount_kopeks / 100:.2f} RUB',
         )
 
+    options = [opt['id'] for opt in method.options or []]
+    option = (request.payment_option or '').strip().lower() or None
+    if option is not None and option not in options:
+        raise HTTPException(status_code=400, detail='Этот вариант оплаты недоступен.')
+    if options and option is None:
+        default = settings.PAYPEAR_PAYMENT_METHOD if method.id == 'paypear' else None
+        option = default if default in options else options[0]
+
     amount_rubles = request.amount_kopeks / 100
     payment_url = None
     payment_id = None
+    local_payment_id = None
     qr_payload: str | None = None
     cabinet_return_url = f'{settings.CABINET_URL.rstrip("/")}/balance/top-up/result?method={request.payment_method}'
     cabinet_success_url = f'{cabinet_return_url}&status=success'
@@ -371,7 +404,6 @@ async def create_topup(
             }
 
             # Use payment_option to select card or sbp (default: card)
-            option = (request.payment_option or '').strip().lower()
             # Use description with telegram_id for tax receipts
             description = settings.get_balance_payment_description(
                 request.amount_kopeks, telegram_user_id=user.telegram_id, user_db_id=user.id
@@ -448,6 +480,7 @@ async def create_topup(
                     or result.get('web_app_invoice_url')
                 )
                 payment_id = result.get('invoice_id') or str(result.get('local_payment_id', 'pending'))
+                local_payment_id = result.get('local_payment_id')
             else:
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -477,7 +510,7 @@ async def create_topup(
                 )
 
             # Use payment_option if provided, otherwise use first active method
-            method_option = request.payment_option or str(active_methods[0])
+            method_option = option or str(active_methods[0])
             try:
                 method_code = int(str(method_option).strip())
             except (TypeError, ValueError):
@@ -509,6 +542,7 @@ async def create_topup(
             if result and result.get('redirect_url'):
                 payment_url = result.get('redirect_url')
                 payment_id = result.get('transaction_id') or str(result.get('local_payment_id', 'pending'))
+                local_payment_id = result.get('local_payment_id')
             else:
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -579,7 +613,6 @@ async def create_topup(
                 )
 
             # Use payment_option to select card or sbp (default: sbp)
-            option = (request.payment_option or '').strip().lower()
             if option not in {'card', 'sbp'}:
                 option = 'sbp'
 
@@ -678,7 +711,7 @@ async def create_topup(
                     detail='Failed to create CloudPayments payment',
                 )
 
-        elif request.payment_method == 'freekassa':
+        elif request.payment_method in {'freekassa', 'freekassa_sbp', 'freekassa_card'}:
             if not settings.is_freekassa_enabled():
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -693,6 +726,8 @@ async def create_topup(
                 description=settings.get_balance_payment_description(
                     request.amount_kopeks, telegram_user_id=user.telegram_id, user_db_id=user.id
                 ),
+                payment_system_id={'freekassa_sbp': 44, 'freekassa_card': 36}.get(request.payment_method),
+                payment_method=request.payment_method,
                 language=getattr(user, 'language', None) or settings.DEFAULT_LANGUAGE,
             )
 
@@ -714,7 +749,6 @@ async def create_topup(
 
             # Use payment_option to select sbp or card
             KASSA_AI_OPTION_MAP = {'sbp': 44, 'card': 36, 'sberpay': 43}
-            option = (request.payment_option or '').strip().lower()
             ps_id = KASSA_AI_OPTION_MAP.get(option)  # None = use env default
 
             payment_service = PaymentService()
@@ -775,7 +809,7 @@ async def create_topup(
                     detail='Tribute payment method is unavailable',
                 )
 
-            user_identifier = user.telegram_id or user.id
+            user_identifier = user.telegram_id
             payment_url = f'{settings.TRIBUTE_DONATE_LINK}&user_id={user_identifier}'
             payment_id = f'tribute_{user_identifier}_{request.amount_kopeks}'
 
@@ -825,6 +859,7 @@ async def create_topup(
                 ),
                 email=getattr(user, 'email', None),
                 language=getattr(user, 'language', None) or settings.DEFAULT_LANGUAGE,
+                payment_method_type=option,
                 return_url=cabinet_success_url,
             )
 
@@ -845,7 +880,7 @@ async def create_topup(
                 )
 
             payment_service = PaymentService()
-            payment_method_type = request.payment_option or None
+            payment_method_type = option or None
             result = await payment_service.create_rollypay_payment(
                 db=db,
                 user_id=user.id,
@@ -876,7 +911,6 @@ async def create_topup(
                 )
 
             payment_service = PaymentService()
-            option = (request.payment_option or '').strip().lower() or None
             if option is not None and option not in ('fps', 'card', 'int'):
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -904,16 +938,14 @@ async def create_topup(
                     detail='Failed to create Overpay payment',
                 )
 
-        elif request.payment_method == 'aurapay':
-            if not settings.is_aurapay_enabled():
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail='AuraPay payment method is unavailable',
-                )
-
+        elif request.payment_method in {'aurapay', 'etoplatezhi', 'antilopay'}:
             payment_service = PaymentService()
-            payment_method_type = request.payment_option or None
-            result = await payment_service.create_aurapay_payment(
+            create_payment = {
+                'aurapay': payment_service.create_aurapay_payment,
+                'etoplatezhi': payment_service.create_etoplatezhi_payment,
+                'antilopay': payment_service.create_antilopay_payment,
+            }[request.payment_method]
+            result = await create_payment(
                 db=db,
                 user_id=user.id,
                 amount_kopeks=request.amount_kopeks,
@@ -922,7 +954,7 @@ async def create_topup(
                 ),
                 email=getattr(user, 'email', None),
                 language=getattr(user, 'language', None) or settings.DEFAULT_LANGUAGE,
-                payment_method_type=payment_method_type,
+                payment_method_type=option,
                 return_url=cabinet_success_url,
             )
 
@@ -932,7 +964,7 @@ async def create_topup(
             else:
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail='Failed to create AuraPay payment',
+                    detail=f'Failed to create {method.name} payment',
                 )
 
         elif request.payment_method == 'jupiter':
@@ -943,7 +975,7 @@ async def create_topup(
                 )
 
             payment_service = PaymentService()
-            payment_method_type = request.payment_option or None
+            payment_method_type = option or None
             result = await payment_service.create_jupiter_payment(
                 db=db,
                 user_id=user.id,
@@ -974,7 +1006,7 @@ async def create_topup(
                 )
 
             payment_service = PaymentService()
-            payment_method_type = request.payment_option or None
+            payment_method_type = option or None
             result = await payment_service.create_donut_payment(
                 db=db,
                 user_id=user.id,
@@ -1005,7 +1037,7 @@ async def create_topup(
                 )
 
             payment_service = PaymentService()
-            payment_method_type = request.payment_option or None
+            payment_method_type = option or None
             # Lava Business rejects success/fail URLs that carry a query string ("ошибочный
             # формат ссылки", HTTP 422), unlike the other providers. Return to a clean
             # path-based URL — the method goes in the path (read as a fallback by the result
@@ -1041,7 +1073,7 @@ async def create_topup(
                 )
 
             payment_service = PaymentService()
-            payment_method_type = request.payment_option or None
+            payment_method_type = option or None
             result = await payment_service.create_cispay_payment(
                 db=db,
                 user_id=user.id,
@@ -1074,7 +1106,7 @@ async def create_topup(
 
             # Как у Platega: payment_option — код метода Cashera, по умолчанию первый активный.
             active_methods = settings.get_cashera_active_methods()
-            method_code = (request.payment_option or active_methods[0]).strip().lower()
+            method_code = (option or active_methods[0]).strip().lower()
             if method_code not in active_methods:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -1114,7 +1146,7 @@ async def create_topup(
                 )
 
             payment_service = PaymentService()
-            payment_method_type = request.payment_option or None
+            payment_method_type = option or None
             result = await payment_service.create_tabpay_payment(
                 db=db,
                 user_id=user.id,
@@ -1146,7 +1178,7 @@ async def create_topup(
                 )
 
             payment_service = PaymentService()
-            payment_method_type = request.payment_option or None
+            payment_method_type = option or None
             result = await payment_service.create_paritypay_payment(
                 db=db,
                 user_id=user.id,
@@ -1194,6 +1226,7 @@ async def create_topup(
 
     return TopUpResponse(
         payment_id=payment_id or 'pending',
+        local_payment_id=local_payment_id,
         payment_url=payment_url,
         amount_kopeks=request.amount_kopeks,
         amount_rubles=amount_rubles,
@@ -1559,23 +1592,30 @@ async def get_latest_payment_by_method(
 
     from datetime import UTC, datetime, timedelta
 
-    from sqlalchemy.orm import selectinload
-
     from app.database.models import (
+        AntilopayPayment,
         AuraPayPayment,
+        CasheraPayment,
+        CisPayPayment,
         CloudPaymentsPayment,
         CryptoBotPayment,
+        DonutPayment,
+        EtoplatezhiPayment,
         FreekassaPayment,
         HeleketPayment,
+        JupiterPayment,
         KassaAiPayment,
+        LavaPayment,
         MulenPayPayment,
         OverpayPayment,
         Pal24Payment,
+        ParityPayPayment,
         PayPearPayment,
         PlategaPayment,
         RioPayPayment,
         RollyPayPayment,
         SeverPayPayment,
+        TabPayPayment,
         WataPayment,
         YooKassaPayment,
     )
@@ -1597,6 +1637,15 @@ async def get_latest_payment_by_method(
         PaymentMethod.PAYPEAR: PayPearPayment,
         PaymentMethod.OVERPAY: OverpayPayment,
         PaymentMethod.AURAPAY: AuraPayPayment,
+        PaymentMethod.ANTILOPAY: AntilopayPayment,
+        PaymentMethod.CASHERA: CasheraPayment,
+        PaymentMethod.CISPAY: CisPayPayment,
+        PaymentMethod.DONUT: DonutPayment,
+        PaymentMethod.ETOPLATEZHI: EtoplatezhiPayment,
+        PaymentMethod.JUPITER: JupiterPayment,
+        PaymentMethod.LAVA: LavaPayment,
+        PaymentMethod.PARITYPAY: ParityPayPayment,
+        PaymentMethod.TABPAY: TabPayPayment,
     }
 
     model = model_map.get(payment_method)
@@ -1608,34 +1657,18 @@ async def get_latest_payment_by_method(
 
     cutoff = datetime.now(UTC) - timedelta(hours=1)
     stmt = (
-        select(model)
-        .options(selectinload(model.user))
+        select(model.id)
         .where(model.user_id == user.id, model.created_at >= cutoff)
-        .order_by(desc(model.created_at))
+        .order_by(desc(model.created_at), desc(model.id))
         .limit(1)
     )
-    result = await db.execute(stmt)
-    payment = result.scalars().first()
+    local_id = await db.scalar(stmt)
+    record = await get_payment_record(db, payment_method, local_id) if local_id is not None else None
+    if not record or record.user.id != user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='No recent payments found')
 
-    if not payment:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='No recent payments found',
-        )
-
-    record = PendingPayment(
-        local_id=payment.id,
-        method=payment_method,
-        identifier=str(getattr(payment, 'correlation_id', None) or payment.id),
-        amount_kopeks=payment.amount_kopeks,
-        status=payment.status or '',
-        is_paid=bool(payment.is_paid),
-        created_at=payment.created_at,
-        expires_at=getattr(payment, 'expires_at', None),
-        user=payment.user,
-        payment=payment,
-    )
-
+    # Preserve the identifier returned by /latest to existing cabinet clients.
+    record.identifier = str(getattr(record.payment, 'correlation_id', None) or local_id)
     return _record_to_response(record)
 
 

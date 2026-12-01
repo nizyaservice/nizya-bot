@@ -40,6 +40,7 @@ class PayPearPaymentMixin:
         email: str | None = None,
         language: str = 'ru',
         return_url: str | None = None,
+        payment_method_type: str | None = None,
     ) -> dict[str, Any] | None:
         """
         Создает платеж PayPear.
@@ -92,7 +93,7 @@ class PayPearPaymentMixin:
         }
 
         try:
-            payment_method_type = settings.PAYPEAR_PAYMENT_METHOD
+            payment_method_type = payment_method_type or settings.PAYPEAR_PAYMENT_METHOD
 
             # Используем API для создания платежа
             result = await paypear_service.create_payment(

@@ -67,6 +67,10 @@ class Bot:
             return httpx.Response(200, json={'id': 7, 'email': 'user@example.com'})
         if path.endswith('/balance/payment-methods'):
             return self.overrides.get('methods', httpx.Response(200, json=METHODS))
+        if path.endswith('/balance/stars-invoice'):
+            return httpx.Response(
+                200, json={'invoice_url': 'https://t.me/$test', 'stars_amount': 40, 'amount_kopeks': 4000}
+            )
         if path.endswith('/balance/topup'):
             return self.overrides.get('topup', httpx.Response(200, json=PAYMENT))
         if path.endswith('/balance/transactions'):
@@ -246,6 +250,47 @@ def test_amount_in_rubles_becomes_kopeks(client: TestClient, bot: Bot):
     assert response.status_code == 200
     assert bot.calls_to('/balance/topup') == [{'amount_kopeks': 30000, 'payment_method': 'yookassa'}]
     assert 'https://pay.example/invoice/pay-1' in response.text
+
+
+def test_all_provider_options_are_selectable_and_revalidated(logged_in):
+    methods = [{**METHODS[0], 'options': [{'id': 'sbp', 'name': 'СБП'}, {'id': 'card', 'name': 'Карта'}]}]
+    bot = Bot(methods=httpx.Response(200, json=methods))
+    client = logged_in(bot)
+    page = client.get('/balance/topup').text
+    csrf = _csrf_of(page)
+    for code in ('sbp', 'card'):
+        assert f'value="yookassa:{code}"' in page
+        result = client.post('/balance/topup', data={'method': f'yookassa:{code}', 'amount': '300', 'csrf_token': csrf})
+        assert result.status_code == 200
+        assert bot.calls_to('/balance/topup')[-1]['payment_option'] == code
+    methods[0]['options'].pop()
+    bot.overrides['methods'] = httpx.Response(200, json=methods)
+    assert (
+        client.post('/balance/topup', data={'method': 'yookassa:card', 'amount': '300', 'csrf_token': csrf}).status_code
+        == 400
+    )
+    assert len(bot.calls_to('/balance/topup')) == 2
+
+
+def test_stars_invoice_and_manual_topup_have_their_own_actions(logged_in):
+    methods = [
+        {'id': 'telegram_stars', 'name': 'Telegram Stars'},
+        {'id': 'support', 'name': 'Через поддержку', 'contact_url': 'https://support.example/'},
+        {'id': 'tribute', 'name': 'Tribute', 'is_available': False},
+    ]
+    bot = Bot(methods=httpx.Response(200, json=methods))
+    client = logged_in(bot)
+    page = client.get('/balance/topup').text
+    assert 'href="https://support.example/"' in page
+    assert 'value="support"' not in page
+    assert 'value="tribute"' not in page
+    result = client.post(
+        '/balance/topup', data={'method': 'telegram_stars', 'amount': '40', 'csrf_token': _csrf_of(page)}
+    )
+    assert 'https://t.me/$test' in result.text
+    assert '40 ⭐' in result.text
+    assert bot.calls_to('/stars-invoice') == [{'amount_kopeks': 4000}]
+    assert not bot.calls_to('/balance/topup')
 
 
 def test_fractional_amount_is_not_lost(client: TestClient, bot: Bot):

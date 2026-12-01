@@ -16,7 +16,8 @@
 
   {% if error %}{{ note(error) }}{% endif %}
 
-  {% if methods %}
+  {% set payable = methods|selectattr('payable')|list %}
+  {% if payable %}
     <section class="card card--lg">
       <form class="form" method="post" action="/balance/topup" data-once>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -34,10 +35,10 @@
         <div class="field">
           <label>Способ оплаты</label>
           <div class="choices">
-            {% for item in methods %}
+            {% for item in payable %}
               <label class="choice">
-                <input type="radio" name="method" value="{{ item.id }}"
-                       {% if item.id == method or (not method and loop.first) %}checked{% endif %} required>
+                <input type="radio" name="method" value="{{ item.choice }}"
+                       {% if item.choice == method or (not method and loop.first) %}checked{% endif %} required>
                 <span class="choice__body">
                   <span class="choice__title">{{ item.name }}</span>
                   <span class="choice__note">
@@ -54,7 +55,7 @@
         <button class="btn btn--block" type="submit">Перейти к оплате</button>
       </form>
     </section>
-  {% else %}
+  {% elif not methods %}
     <section class="card card--lg card--art">
       {% call empty('oops', 'Способов оплаты нет', 'Сейчас пополнить баланс нельзя. Загляните позже или напишите в поддержку.') %}
         <div class="btn-row">
@@ -63,5 +64,16 @@
       {% endcall %}
     </section>
   {% endif %}
+  {% for item in methods if not item.payable %}
+    <section class="card">
+      {% if item.contact_url %}
+        <a class="btn btn--ghost" href="{{ item.contact_url }}">{{ item.name }}</a>
+        <p class="muted small">Укажите в обращении почту аккаунта и сумму пополнения.</p>
+      {% else %}
+        <strong>{{ item.name }}</strong>
+        <p class="muted small">{{ item.description or 'Сейчас недоступно для этого аккаунта.' }}</p>
+      {% endif %}
+    </section>
+  {% endfor %}
 </div>
 {% endblock %}

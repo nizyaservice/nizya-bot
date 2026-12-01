@@ -72,6 +72,7 @@ class PaymentMethodResponse(BaseModel):
     min_amount_kopeks: int
     max_amount_kopeks: int
     is_available: bool = True
+    contact_url: str | None = None
     options: list[dict[str, Any]] | None = None
     quick_amounts: list[int] = Field(default_factory=list)
     # Если True — кабинет, получив payment_url от провайдера, делает window.location.href
@@ -92,6 +93,7 @@ class TopUpResponse(BaseModel):
     """Response with payment info."""
 
     payment_id: str
+    local_payment_id: int | None = None
     payment_url: str
     amount_kopeks: int
     amount_rubles: float

@@ -1,7 +1,7 @@
 """Service for managing payment method display configurations in cabinet."""
 
 import structlog
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -41,9 +41,26 @@ def get_display_name_override(method_id: str) -> str | None:
 # ============ Default method definitions ============
 
 
-# Mapping: method_id -> (default_display_name_func, is_configured_func, default_min, default_max, has_sub_options)
+def _button_options(provider: str, *codes: str) -> list[dict] | None:
+    """Варианты и подписи из переключателей кнопок пополнения в боте."""
+    return [
+        {'id': code, 'name': getattr(settings, f'get_{provider}_{code}_display_name')()}
+        for code in codes
+        if getattr(settings, f'is_{provider}_{code}_enabled')()
+    ] or None
+
+
 def _get_method_defaults() -> dict:
     """Get default configuration for each payment method based on env vars."""
+    yookassa = [{'id': 'card', 'name': 'Карта'}]
+    if settings.YOOKASSA_SBP_ENABLED:
+        yookassa.append({'id': 'sbp', 'name': 'СБП'})
+    pal24 = []
+    if settings.is_pal24_sbp_button_visible():
+        pal24.append({'id': 'sbp', 'name': settings.get_pal24_sbp_button_text('СБП')})
+    if settings.is_pal24_card_button_visible():
+        pal24.append({'id': 'card', 'name': settings.get_pal24_card_button_text('Карта')})
+
     return {
         'telegram_stars': {
             'default_display_name': settings.get_telegram_stars_display_name(),
@@ -78,10 +95,7 @@ def _get_method_defaults() -> dict:
             'is_configured': settings.is_yookassa_enabled(),
             'default_min': settings.YOOKASSA_MIN_AMOUNT_KOPEKS,
             'default_max': settings.YOOKASSA_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-            ],
+            'available_sub_options': yookassa,
         },
         'mulenpay': {
             'default_display_name': settings.get_mulenpay_display_name(),
@@ -95,14 +109,11 @@ def _get_method_defaults() -> dict:
             'is_configured': settings.is_pal24_enabled(),
             'default_min': settings.PAL24_MIN_AMOUNT_KOPEKS,
             'default_max': settings.PAL24_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'sbp', 'name': 'СБП'},
-                {'id': 'card', 'name': 'Карта'},
-            ],
+            'available_sub_options': pal24 or [{'id': 'sbp', 'name': 'СБП'}],
         },
         'platega': {
             'default_display_name': settings.get_platega_display_name(),
-            'is_configured': settings.is_platega_enabled(),
+            'is_configured': settings.is_platega_enabled() and bool(settings.get_platega_active_methods()),
             'default_min': settings.PLATEGA_MIN_AMOUNT_KOPEKS,
             'default_max': settings.PLATEGA_MAX_AMOUNT_KOPEKS,
             'available_sub_options': _get_platega_sub_options(),
@@ -116,13 +127,11 @@ def _get_method_defaults() -> dict:
         },
         'freekassa': {
             'default_display_name': settings.get_freekassa_display_name(),
-            'is_configured': settings.is_freekassa_enabled(),
+            'is_configured': settings.is_freekassa_enabled()
+            and not (settings.is_freekassa_sbp_enabled() or settings.is_freekassa_card_enabled()),
             'default_min': settings.FREEKASSA_MIN_AMOUNT_KOPEKS,
             'default_max': settings.FREEKASSA_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'sbp', 'name': 'NSPK СБП'},
-                {'id': 'card', 'name': 'Карта'},
-            ],
+            'available_sub_options': None,
         },
         'freekassa_sbp': {
             'default_display_name': settings.get_freekassa_sbp_display_name(),
@@ -152,11 +161,7 @@ def _get_method_defaults() -> dict:
             'is_configured': settings.is_kassa_ai_enabled(),
             'default_min': settings.KASSA_AI_MIN_AMOUNT_KOPEKS,
             'default_max': settings.KASSA_AI_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'sbp', 'name': 'СБП'},
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sberpay', 'name': 'SberPay'},
-            ],
+            'available_sub_options': _button_options('kassa_ai', 'sbp', 'card', 'sberpay'),
         },
         'riopay': {
             'default_display_name': settings.get_riopay_display_name(),
@@ -207,95 +212,67 @@ def _get_method_defaults() -> dict:
             'is_configured': settings.is_aurapay_enabled(),
             'default_min': settings.AURAPAY_MIN_AMOUNT_KOPEKS,
             'default_max': settings.AURAPAY_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-            ],
+            'available_sub_options': _button_options('aurapay', 'card', 'sbp'),
         },
         'etoplatezhi': {
             'default_display_name': settings.get_etoplatezhi_display_name(),
             'is_configured': settings.is_etoplatezhi_enabled(),
             'default_min': settings.ETOPLATEZHI_MIN_AMOUNT_KOPEKS,
             'default_max': settings.ETOPLATEZHI_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-            ],
+            'available_sub_options': _button_options('etoplatezhi', 'card', 'sbp'),
         },
         'antilopay': {
             'default_display_name': settings.get_antilopay_display_name(),
             'is_configured': settings.is_antilopay_enabled(),
             'default_min': settings.ANTILOPAY_MIN_AMOUNT_KOPEKS,
             'default_max': settings.ANTILOPAY_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-                {'id': 'sberpay', 'name': 'SberPay'},
-            ],
+            'available_sub_options': _button_options('antilopay', 'card', 'sbp', 'sberpay'),
         },
         'jupiter': {
             'default_display_name': settings.get_jupiter_display_name(),
             'is_configured': settings.is_jupiter_enabled(),
             'default_min': settings.JUPITER_MIN_AMOUNT_KOPEKS,
             'default_max': settings.JUPITER_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'sbp', 'name': 'СБП'},
-            ],
+            'available_sub_options': _button_options('jupiter', 'sbp'),
         },
         'donut': {
             'default_display_name': settings.get_donut_display_name(),
             'is_configured': settings.is_donut_enabled(),
             'default_min': settings.DONUT_MIN_AMOUNT_KOPEKS,
             'default_max': settings.DONUT_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-                {'id': 'sbp_qr', 'name': 'СБП QR'},
-            ],
+            'available_sub_options': _button_options('donut', 'card', 'sbp', 'sbp_qr'),
         },
         'lava': {
             'default_display_name': settings.get_lava_display_name(),
             'is_configured': settings.is_lava_enabled(),
             'default_min': settings.LAVA_MIN_AMOUNT_KOPEKS,
             'default_max': settings.LAVA_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-            ],
+            'available_sub_options': _button_options('lava', 'card', 'sbp'),
         },
         'cispay': {
             'default_display_name': settings.get_cispay_display_name(),
             'is_configured': settings.is_cispay_enabled(),
             'default_min': settings.CISPAY_MIN_AMOUNT_KOPEKS,
             'default_max': settings.CISPAY_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-            ],
+            'available_sub_options': _button_options('cispay', 'card', 'sbp'),
         },
         'paritypay': {
             'default_display_name': settings.get_paritypay_display_name(),
             'is_configured': settings.is_paritypay_enabled(),
             'default_min': settings.PARITYPAY_MIN_AMOUNT_KOPEKS,
             'default_max': settings.PARITYPAY_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-            ],
+            'available_sub_options': _button_options('paritypay', 'card', 'sbp'),
         },
         'tabpay': {
             'default_display_name': settings.get_tabpay_display_name(),
             'is_configured': settings.is_tabpay_enabled(),
             'default_min': settings.TABPAY_MIN_AMOUNT_KOPEKS,
             'default_max': settings.TABPAY_MAX_AMOUNT_KOPEKS,
-            'available_sub_options': [
-                {'id': 'card', 'name': 'Карта'},
-                {'id': 'sbp', 'name': 'СБП'},
-            ],
+            'available_sub_options': _button_options('tabpay', 'card', 'sbp'),
         },
         'cashera': {
             'default_display_name': settings.get_cashera_display_name(),
-            'is_configured': settings.is_cashera_enabled(),
+            'is_configured': settings.is_cashera_enabled() and bool(settings.get_cashera_active_methods()),
             'default_min': settings.CASHERA_MIN_AMOUNT_KOPEKS,
             'default_max': settings.CASHERA_MAX_AMOUNT_KOPEKS,
             'available_sub_options': _get_cashera_sub_options(),
@@ -422,82 +399,18 @@ def get_effective_quick_amounts(
 async def ensure_payment_method_configs(db: AsyncSession) -> None:
     """Initialize payment method configs if they don't exist yet.
 
-    Called on startup to seed defaults from env vars.
+    Provider availability is evaluated from current settings when listing methods.
     Also adds any missing methods that were added after initial setup.
     """
-    # Get existing method IDs
-    existing_result = await db.execute(select(PaymentMethodConfig.method_id))
-    existing_method_ids = set(existing_result.scalars().all())
-
-    if not existing_method_ids:
-        # First-time initialization
-        logger.info('Initializing payment method configurations from env vars...')
-        defaults = _get_method_defaults()
-
-        for idx, method_id in enumerate(DEFAULT_METHOD_ORDER):
-            method_def = defaults.get(method_id, {})
-            is_configured = method_def.get('is_configured', False)
-            sub_options = None
-            available = method_def.get('available_sub_options')
-            if available:
-                # Enable all sub-options by default
-                sub_options = {opt['id']: True for opt in available}
-
-            config = PaymentMethodConfig(
-                method_id=method_id,
-                sort_order=idx,
-                is_enabled=is_configured,
-                display_name=None,
-                sub_options=sub_options,
-                min_amount_kopeks=None,
-                max_amount_kopeks=None,
-                user_type_filter='all',
-                first_topup_filter='any',
-                promo_group_filter_mode='all',
-            )
-            db.add(config)
-
-        await db.commit()
-        logger.info(
-            'Payment method configurations initialized ( methods).',
-            DEFAULT_METHOD_ORDER_count=len(DEFAULT_METHOD_ORDER),
-        )
-        return
-
-    # Add missing methods (for cases when new methods are added to code)
-    defaults = _get_method_defaults()
-    missing_methods = [m for m in DEFAULT_METHOD_ORDER if m not in existing_method_ids]
-
-    if missing_methods:
-        logger.info('Adding missing payment methods', missing_methods=missing_methods)
-        # Get max sort_order to append new methods at the end
-        max_order_result = await db.execute(select(func.max(PaymentMethodConfig.sort_order)))
-        max_order = max_order_result.scalar() or 0
-
-        for idx, method_id in enumerate(missing_methods, start=max_order + 1):
-            method_def = defaults.get(method_id, {})
-            is_configured = method_def.get('is_configured', False)
-            sub_options = None
-            available = method_def.get('available_sub_options')
-            if available:
-                sub_options = {opt['id']: True for opt in available}
-
-            config = PaymentMethodConfig(
-                method_id=method_id,
-                sort_order=idx,
-                is_enabled=is_configured,
-                display_name=None,
-                sub_options=sub_options,
-                min_amount_kopeks=None,
-                max_amount_kopeks=None,
-                user_type_filter='all',
-                first_topup_filter='any',
-                promo_group_filter_mode='all',
-            )
-            db.add(config)
-
-        await db.commit()
-        logger.info('Added missing payment method(s).', missing_methods_count=len(missing_methods))
+    existing = (await db.execute(select(PaymentMethodConfig.method_id, PaymentMethodConfig.sort_order))).all()
+    known = {method_id for method_id, _ in existing}
+    next_order = max((order for _, order in existing), default=-1) + 1
+    for method_id in DEFAULT_METHOD_ORDER:
+        if method_id not in known:
+            # Доступность проверяется по текущим настройкам при каждом чтении.
+            db.add(PaymentMethodConfig(method_id=method_id, sort_order=next_order, is_enabled=True))
+            next_order += 1
+    await db.commit()
 
 
 # ============ CRUD ============
@@ -676,14 +589,15 @@ async def get_enabled_methods_for_user(
         # Build options (filter by sub_options config)
         options = None
         available_sub_options = method_def.get('available_sub_options')
-        if available_sub_options and config.sub_options:
+        if available_sub_options:
             enabled_options = []
             for opt in available_sub_options:
                 opt_id = opt['id']
-                if config.sub_options.get(opt_id, True):
+                if (config.sub_options or {}).get(opt_id, True):
                     enabled_options.append(opt)
-            if enabled_options:
-                options = enabled_options
+            if not enabled_options:
+                continue
+            options = enabled_options
 
         result.append(
             {
