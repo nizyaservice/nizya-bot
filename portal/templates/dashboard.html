@@ -9,9 +9,8 @@
 
   {{ pagehead(
        'Ваша подписка',
-       'Срок, трафик и ссылка подключения. Всё остальное — в соседних разделах.',
-       'subscription' if subscription else 'tariffs',
-       profile.email or ''
+       art='subscription' if subscription else 'tariffs',
+       eyebrow=profile.email or ''
   ) }}
 
   {% if subscription %}

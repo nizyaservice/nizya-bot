@@ -92,6 +92,10 @@ def test_subscription_fields_reach_the_page(client):
     response = client().get('/dashboard')
 
     assert response.status_code == 200
+    assert '<h1>Ваша подписка</h1>' in response.text
+    assert '<div class="eyebrow">user@example.com</div>' in response.text
+    assert 'class="pagehead__art" src="/static/img/mascot/subscription.webp"' in response.text
+    assert 'Срок, трафик и ссылка подключения' not in response.text
     assert 'Базовый' in response.text
     assert '16.12.2026' in response.text, 'дата показана по-человечески'
     assert 'истекла' in response.text, 'статус переведён'
@@ -115,6 +119,7 @@ def test_without_a_subscription_the_page_offers_tariffs(client):
     response = client(subscription=None).get('/dashboard')
 
     assert response.status_code == 200
+    assert 'class="pagehead__art" src="/static/img/mascot/tariffs.webp"' in response.text
     assert 'Подписки пока нет' in response.text
     # Ссылку подключения спрашивать не у чего — её на экране и нет.
     assert 'sub.example' not in response.text
