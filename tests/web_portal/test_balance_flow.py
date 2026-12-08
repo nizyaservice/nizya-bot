@@ -219,7 +219,7 @@ def test_balance_page_names_the_points_and_their_value(logged_in):
     text = logged_in(double).get('/balance').text
 
     assert '24,50' in text, 'стоимость баллов в рублях'
-    assert '49 баллов' in text, 'и само количество — 49 баллов это 24,50 ₽, а не 49 ₽'
+    assert '49,00 балла' in text, 'количество баллов с двумя знаками после запятой'
 
 
 def test_topup_form_lists_methods_from_the_bot(client: TestClient):
