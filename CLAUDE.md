@@ -44,6 +44,9 @@ make docs-structure          # перегенерить docs/project_structure_r
 Деплой: push в `main` → `.github/workflows/deploy-vps.yml` (rsync на VPS в
 `/opt/nizya-bot/` (SSH-порт из секрета `DEPLOY_PORT`), `docker compose up -d --build`,
 ожидание healthy). `.env*` при rsync исключён — прод-конфиг живёт только на VPS.
+Портал обновляет отдельный workflow `.github/workflows/deploy-portal.yml` при каждом push в
+`main`. Он подключается к ВПС портала по SSH и запускает Compose из
+`/opt/nizya-bot/portal/deploy`. Настройка доступа описана в `portal/deploy/OPERATOR.md`.
 
 ## Архитектура (app/)
 

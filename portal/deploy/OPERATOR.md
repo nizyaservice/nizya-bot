@@ -72,7 +72,7 @@ curl -s -X POST http://10.8.0.1:8080/cabinet/auth/email/otp/request \
 3. Файл настроек:
 
    ```bash
-   cd /opt/nizya-portal/portal/deploy      # куда скопировали portal/
+   cd /opt/nizya-bot/portal/deploy
    cp .env.example .env
    ```
 
@@ -131,14 +131,32 @@ curl -s https://<домен>/healthz        # {"status":"ok"}
 
 ## 7. Обновление портала
 
-Код портала живёт в том же репозитории, что бот, но **в образ бота не
-попадает** (`portal/` в `.dockerignore`) и деплоем бота не обновляется. На ВПС
-портала:
+При каждом push в `main` GitHub Actions запускает [Deploy portal](../../.github/workflows/deploy-portal.yml)
+на отдельной ВПС портала. Workflow обновляет ветку `main` в `/opt/nizya-bot` через
+`git pull --ff-only origin main`, запускает Compose из `portal/deploy`, ждёт успешной
+проверки `/healthz` и применяет Caddyfile. В журнале указывается развёрнутый коммит.
+Повторить деплой текущей версии `main` можно через **Actions → Deploy portal → Run workflow**.
 
-```bash
-git pull                       # или rsync нужных файлов
-docker compose up -d --build
-```
+В репозитории откройте **Settings → Secrets and variables → Actions** и добавьте:
+
+| Вкладка | Имя | Значение |
+|---|---|---|
+| Variables | `PORTAL_DEPLOY_HOST` | IP или DNS-имя ВПС портала, доступное по SSH из GitHub Actions |
+| Variables | `PORTAL_DEPLOY_USER` | Пользователь ВПС, под которым работает ручной деплой |
+| Variables | `PORTAL_DEPLOY_HOST_KEY` | Публичный ключ SSH-сервера. На ВПС портала выполните `cat /etc/ssh/ssh_host_ed25519_key.pub` и скопируйте всю строку |
+| Variables | `PORTAL_DEPLOY_PORT` | SSH-порт, если он отличается от `22` |
+| Secrets | `PORTAL_DEPLOY_SSH_KEY` | Закрытый ключ для входа GitHub Actions на ВПС портала целиком, с заголовком и последней строкой |
+
+Все пять настроек можно хранить в Secrets. Для строк из раздела Variables workflow
+сначала берёт переменную, а при пустом значении использует одноимённый секрет.
+
+Для нового ключа выполните на своей машине
+`ssh-keygen -t ed25519 -N '' -f ~/.ssh/nizya-portal-actions`.
+Добавьте содержимое `~/.ssh/nizya-portal-actions.pub` в `~/.ssh/authorized_keys`
+пользователя деплоя на ВПС портала, а содержимое `~/.ssh/nizya-portal-actions` сохраните в указанном секрете.
+Под этим пользователем должны работать чтение `origin` без запроса пароля и
+`docker compose up --wait`. Настройки приложения берутся из существующего
+`/opt/nizya-bot/portal/deploy/.env` на ВПС.
 
 ## Чего на портале нет намеренно
 

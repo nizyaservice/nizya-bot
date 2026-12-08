@@ -1,0 +1,51 @@
+name: Deploy portal
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy-vps-portal
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Deploy portal over SSH
+        shell: bash
+        env:
+          PORTAL_DEPLOY_HOST: ${{ vars.PORTAL_DEPLOY_HOST || secrets.PORTAL_DEPLOY_HOST }}
+          PORTAL_DEPLOY_USER: ${{ vars.PORTAL_DEPLOY_USER || secrets.PORTAL_DEPLOY_USER }}
+          PORTAL_DEPLOY_PORT: ${{ vars.PORTAL_DEPLOY_PORT || secrets.PORTAL_DEPLOY_PORT || '22' }}
+          PORTAL_DEPLOY_HOST_KEY: ${{ vars.PORTAL_DEPLOY_HOST_KEY || secrets.PORTAL_DEPLOY_HOST_KEY }}
+          PORTAL_DEPLOY_SSH_KEY: ${{ secrets.PORTAL_DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          : "${PORTAL_DEPLOY_HOST:?}" "${PORTAL_DEPLOY_USER:?}" "${PORTAL_DEPLOY_HOST_KEY:?}" "${PORTAL_DEPLOY_SSH_KEY:?}"
+          umask 077
+          printf '%s\n' "$PORTAL_DEPLOY_SSH_KEY" > "$RUNNER_TEMP/portal.key"
+          printf 'nizya-portal %s\n' "$PORTAL_DEPLOY_HOST_KEY" > "$RUNNER_TEMP/portal.known_hosts"
+
+          ssh -T -p "$PORTAL_DEPLOY_PORT" -l "$PORTAL_DEPLOY_USER" -i "$RUNNER_TEMP/portal.key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o HostKeyAlias=nizya-portal -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/portal.known_hosts" -- "$PORTAL_DEPLOY_HOST" 'bash -se' <<'REMOTE'
+          set -euo pipefail
+          cd /opt/nizya-bot
+          if [[ $(git branch --show-current) != main ]]; then
+            echo 'Ожидалась ветка main в /opt/nizya-bot' >&2
+            exit 1
+          fi
+          GIT_TERMINAL_PROMPT=0 git pull --ff-only origin main
+          cd portal/deploy
+          docker compose up -d --build --wait --wait-timeout 180
+          # Git может заменить файл под bind mount. Передаём Caddy новую конфигурацию с диска.
+          docker compose exec -T caddy caddy reload --config - --adapter caddyfile < Caddyfile
+          git log -1 --format='Portal deployed: %h %s'
+          REMOTE

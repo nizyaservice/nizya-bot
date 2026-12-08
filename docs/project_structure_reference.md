@@ -76,6 +76,7 @@
 
 ### .github/workflows
 
+- `.github/workflows/deploy-portal.yml` — файл
 - `.github/workflows/deploy-vps.yml` — файл
 - `.github/workflows/lint.yml` — файл
 - `.github/workflows/pg-upgrade.yml` — файл
