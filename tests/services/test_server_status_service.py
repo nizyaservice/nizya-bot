@@ -113,6 +113,87 @@ async def test_public_status_reports_panel_failure(panel_request):
     assert error.value.status_code == 503
 
 
+@pytest.mark.parametrize(
+    ('ee_online', 'de_online', 'pool_online'),
+    [(True, True, True), (False, True, True), (False, False, False)],
+)
+async def test_virtual_hosts_follow_template_pool_members(panel_request, ee_online, de_online, pool_online):
+    nodes = [
+        _node('EE', 'EE', 'ee.example', inbound='shared', connected=ee_online),
+        _node('DE', 'DE', 'de.example', inbound='shared', connected=de_online),
+        _node('Game', 'FI', 'game.example', inbound='game', connected=True),
+    ]
+    hosts = [
+        _host('Автовыбор', xrayJsonTemplateUuid='auto'),
+        _host('Германия', tags=['DE'], xrayJsonTemplateUuid='country'),
+        _host('Эстония', tags=['EE'], xrayJsonTemplateUuid='country'),
+        _host('Игровой', inbound='game', xrayJsonTemplateUuid='direct'),
+        _host('Узел 1', address='ee.example', inbound='shared', tags=['STD', 'EE'], isHidden=True),
+        _host('Узел 2', address='de.example', inbound='shared', tags=['PREM', 'DE'], isHidden=True),
+        _host('Снят', inbound='game', tags=['STD', 'DE'], isHidden=True, isDisabled=True),
+    ]
+    directives = {
+        'auto': {'injectHosts': [{'selector': {'type': 'tagRegex', 'pattern': '^(STD|PREM)$'}}]},
+        'country': {'injectHosts': [{'selectFrom': 'ALL', 'selector': {'type': 'sameTagAsRecipient'}}]},
+        'direct': {'addVirtualHostAsOutbound': True},
+    }
+
+    def request(_method, path):
+        if path == '/api/nodes':
+            return {'response': nodes}
+        if path == '/api/hosts':
+            return {'response': hosts}
+        return {'response': {'templateJson': {'remnawave': directives[path.rsplit('/', 1)[1]]}}}
+
+    panel_request.side_effect = request
+    status = await public_catalog.public_server_status()
+    assert [(s['name'], s['is_online'], s['country_codes']) for s in status['servers']] == [
+        ('Автовыбор', pool_online, ['DE', 'EE']),
+        ('Германия', de_online, ['DE']),
+        ('Эстония', ee_online, ['EE']),
+        ('Игровой', True, ['FI']),
+    ]
+    assert panel_request.await_count == 5
+
+
+async def test_unavailable_template_only_affects_its_hosts(panel_request):
+    endpoints = {
+        '/api/nodes': [_node('DE', 'DE', 'de.example', inbound='direct', connected=True)],
+        '/api/hosts': [_host('Игровой', inbound='direct'), _host('Автовыбор', xrayJsonTemplateUuid='missing')],
+    }
+
+    def request(_method, path):
+        if path not in endpoints:
+            raise RemnaWaveAPIError('Template unavailable', 403)
+        return {'response': endpoints[path]}
+
+    panel_request.side_effect = request
+    status = await public_catalog.public_server_status()
+    assert [s['is_online'] for s in status['servers']] == [True, None]
+
+
+async def test_slow_template_preserves_completed_catalog_entries(panel_request, monkeypatch):
+    monkeypatch.setattr(Settings, 'get_server_status_request_timeout', lambda _settings: 0.2)
+
+    async def request(_method, path):
+        if path == '/api/nodes':
+            return {'response': [_node('DE', 'DE', 'de.example', inbound='direct', connected=True)]}
+        if path == '/api/hosts':
+            return {
+                'response': [
+                    _host('Игровой', inbound='direct', xrayJsonTemplateUuid='ready'),
+                    _host('Автовыбор', xrayJsonTemplateUuid='slow'),
+                ]
+            }
+        if path.endswith('/ready'):
+            return {'response': {'templateJson': {}}}
+        return await asyncio.Future()
+
+    panel_request.side_effect = request
+    status = await public_catalog.public_server_status()
+    assert [s['is_online'] for s in status['servers']] == [True, None]
+
+
 def test_legacy_status_mode_works_from_environment_and_database(monkeypatch):
     monkeypatch.setenv('SERVER_STATUS_MODE', 'xray')
     assert Settings(_env_file=None).get_server_status_mode() == 'remnawave'

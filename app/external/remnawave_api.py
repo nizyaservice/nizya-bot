@@ -189,6 +189,7 @@ class RemnaWaveHost:
     # кроме перечисленных. Без этого нельзя сказать, чья подписка получит хост.
     internal_squads_mode: str | None = None
     internal_squad_uuids: list[str] = field(default_factory=list)
+    xray_json_template_uuid: str | None = None
 
     def is_served_to_squad(self, squad_uuid: str) -> bool:
         """Отдаётся ли хост подписке этого сквада (скрытые — никому)."""
@@ -1408,6 +1409,14 @@ class RemnaWaveAPI:
         response = await self._make_request('GET', '/api/hosts')
         return [self._parse_host(host) for host in response.get('response') or []]
 
+    async def get_xray_host_directives(self, template_uuid: str) -> dict[str, Any] | None:
+        """Директивы хостов Xray. Список шаблонов не содержит их тела."""
+        response = await self._make_request('GET', f'/api/subscription-templates/{template_uuid}')
+        template = response['response']['templateJson']
+        if not isinstance(template, dict):
+            raise RemnaWaveAPIError('Ответ панели не содержит JSON шаблона Xray')
+        return template.get('remnawave')
+
     async def get_node_by_uuid(self, uuid: str) -> RemnaWaveNode | None:
         try:
             response = await self._make_request('GET', f'/api/nodes/{uuid}')
@@ -2188,6 +2197,7 @@ class RemnaWaveAPI:
             security_layer=data.get('securityLayer') or None,
             config_profile_uuid=inbound.get('configProfileUuid') or None,
             config_profile_inbound_uuid=inbound.get('configProfileInboundUuid') or None,
+            xray_json_template_uuid=data.get('xrayJsonTemplateUuid') or None,
             view_position=int(data.get('viewPosition') or 0),
             node_uuids=[str(uuid) for uuid in (data.get('nodes') or []) if uuid],
             internal_squads_mode=(data.get('internalSquads') or {}).get('mode') or None,
