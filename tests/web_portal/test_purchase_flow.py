@@ -192,9 +192,10 @@ def test_catalog_shows_tariffs_with_bot_prices(client: TestClient):
 
     assert response.status_code == 200
     assert 'Базовый' in response.text
-    # По умолчанию выбран срок, отмеченный оператором как выгодный, — 3 месяца.
-    assert '799' in response.text, 'цена выбранного срока'
-    assert '/tariffs?days=30' in response.text, 'остальные сроки — в переключателе'
+    assert '299' in response.text, 'цена за месяц'
+    assert 'href="/tariffs?days=30" aria-current="true"' in response.text
+    assert '/tariffs/11?days=30' in response.text
+    assert '/tariffs?days=90' in response.text, 'остальные сроки — в переключателе'
     assert '500' in response.text, 'сумма человека в шапке'
 
 
@@ -223,6 +224,7 @@ def test_catalog_opens_without_a_session(portal_app, bot: Bot):
 
     assert response.status_code == 200
     assert 'Базовый' in response.text
+    assert 'href="/tariffs?days=30" aria-current="true"' in response.text
     # Анониму цены даёт публичная ручка: персональных скидок у него быть не может.
     assert [path for _, path, _ in bot.calls if path.endswith('/public/tariffs')]
     assert not [path for _, path, _ in bot.calls if path.endswith('/purchase-options')]
@@ -266,6 +268,17 @@ def test_the_switcher_chooses_which_period_is_priced(logged_in):
     assert 'На выбранный срок тарифов нет' in missing.text
     assert 'Базовый' not in missing.text and 'Полугодовой' not in missing.text
     assert '/tariffs?days=180' in missing.text
+
+
+def test_catalog_falls_back_to_highlighted_period_without_monthly_offers(logged_in):
+    periods = [{'days': 14, 'label': '14 дней', 'price_kopeks': 19900}, TARIFF_BASIC['periods'][1]]
+    client = logged_in(Bot(_options(tariffs=[{**TARIFF_BASIC, 'periods': periods}])))
+
+    response = client.get('/tariffs')
+
+    assert response.status_code == 200
+    assert 'href="/tariffs?days=90" aria-current="true"' in response.text
+    assert '/tariffs/11?days=90' in response.text
 
 
 def test_tariffs_the_portal_cannot_sell_are_hidden_with_a_note(logged_in):

@@ -219,13 +219,16 @@ def _with_chosen_periods(tariffs: list[dict[str, Any]], days: int | None) -> dic
 
 
 def _default_days(tariffs: list[dict[str, Any]], all_days: list[int]) -> int:
-    """Срок по умолчанию: отмеченный оператором как выгодный, иначе 30 дней."""
+    """По умолчанию 30 дней, при их отсутствии — выгодный или самый короткий срок."""
+    if 30 in all_days:
+        return 30
+
     highlighted = [
         int(period['days']) for tariff in tariffs for period in tariff['periods'] if period.get('is_highlighted')
     ]
     if highlighted:
         return max(set(highlighted), key=highlighted.count)
-    return 30 if 30 in all_days else all_days[0]
+    return all_days[0]
 
 
 def _find_tariff(tariffs: list[dict[str, Any]], tariff_id: int) -> dict[str, Any] | None:
