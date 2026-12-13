@@ -10,12 +10,20 @@ the period stays last.
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
+from app.config import Settings, settings
+from app.database.crud import subscription as subscription_crud
+from app.handlers.subscription import my_subscriptions, purchase, tariff_purchase
 from app.handlers.subscription.tariff_purchase import (
     get_tariff_extend_confirm_keyboard,
     get_tariff_extend_keyboard,
 )
+from app.services import section_image_service
+from app.utils.miniapp_buttons import build_subscription_extend_button
 
 
 def _callbacks(keyboard) -> list[str]:
@@ -60,3 +68,44 @@ def test_extend_keyboard_embeds_subscription_id_before_tariff_and_period():
         assert parts[2] == '2'  # tariff_id
         # period is the trailing segment — must NOT be in the sub_id position
         assert parts[3] in ('30', '90')
+
+
+@pytest.mark.parametrize('multi_tariff', [False, True])
+async def test_hidden_trial_renewal_shows_tariff_picker_with_purchase_banner(monkeypatch, multi_tariff):
+    monkeypatch.setattr(Settings, 'is_multi_tariff_enabled', lambda self: multi_tariff)
+    monkeypatch.setattr(Settings, 'is_tariffs_mode', lambda self: True)
+    monkeypatch.setattr(Settings, 'is_cabinet_mode', lambda self: False)
+    monkeypatch.setattr(settings, 'ENABLE_LOGO_MODE', False)
+    trial = SimpleNamespace(id=22, tariff_id=10, is_trial=True)
+    find_subscription = AsyncMock(return_value=trial)
+    monkeypatch.setattr(subscription_crud, 'get_subscription_by_id_for_user', find_subscription)
+    monkeypatch.setattr(my_subscriptions, 'get_subscription_by_id_for_user', find_subscription)
+    monkeypatch.setattr(tariff_purchase, 'get_subscription_by_id_for_user', find_subscription)
+    monkeypatch.setattr(tariff_purchase, 'get_subscription_by_user_id', find_subscription)
+    hidden_tariff = SimpleNamespace(is_active=False, image_file_id='hidden_trial_banner')
+    monkeypatch.setattr(tariff_purchase, 'get_tariff_by_id', AsyncMock(return_value=hidden_tariff))
+    tariffs = [
+        SimpleNamespace(id=2, name='Обычный', is_daily=False),
+        SimpleNamespace(id=3, name='Дневной', is_daily=True),
+    ]
+    monkeypatch.setattr(tariff_purchase, 'get_tariffs_for_user', AsyncMock(return_value=tariffs))
+    section_banner = AsyncMock(return_value='purchase_banner')
+    monkeypatch.setattr(section_image_service, 'get_section_image_file_id', section_banner)
+    callback = SimpleNamespace(
+        data=build_subscription_extend_button('Продлить', trial.id).callback_data,
+        message=SimpleNamespace(edit_text=AsyncMock(), edit_media=AsyncMock()),
+        answer=AsyncMock(),
+    )
+    db = AsyncMock()
+    user = SimpleNamespace(id=5, language='ru', subscription=trial, promo_group_id=None)
+    extend = my_subscriptions.handle_subscription_extend if multi_tariff else purchase.handle_extend_subscription
+
+    await extend(callback, user, db, AsyncMock())
+
+    section_banner.assert_awaited_once_with(db, section_image_service.SECTION_IMAGE_SUBSCRIPTION_PURCHASE, 'ru')
+    callback.message.edit_media.assert_awaited_once()
+    assert callback.message.edit_media.await_args.args[0].media == 'purchase_banner'
+    assert _callbacks(callback.message.edit_media.await_args.kwargs['reply_markup']) == [
+        'tariff_select:2',
+        'back_to_menu',
+    ]

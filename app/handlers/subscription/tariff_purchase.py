@@ -2827,7 +2827,6 @@ async def show_tariff_extend(
         return
 
     tariff = await get_tariff_by_id(db, subscription.tariff_id)
-    set_tariff_image_context(tariff)
     if not tariff:
         await callback.answer(texts.t('TARIFF_PURCHASE_TARIFF_NOT_FOUND', 'Тариф не найден'), show_alert=True)
         return
@@ -2849,19 +2848,22 @@ async def show_tariff_extend(
             keyboard.append([InlineKeyboardButton(text=f'📦 {t.name}', callback_data=f'tariff_select:{t.id}')])
         keyboard.append([InlineKeyboardButton(text=texts.t('BACK_BUTTON', '◀️ Назад'), callback_data='back_to_menu')])
 
-        await callback.message.edit_text(
-            texts.t(
+        await edit_or_answer_photo(
+            callback=callback,
+            caption=texts.t(
                 'TARIFF_RENEW_CHOOSE_TARIFF',
                 '🔄 <b>Выберите тариф для продления</b>\n\n'
                 'Для продления подписки необходимо выбрать тариф.\n'
                 'Подписка будет обновлена с параметрами выбранного тарифа.',
             ),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=keyboard),
+            keyboard=InlineKeyboardMarkup(inline_keyboard=keyboard),
             parse_mode='HTML',
+            **await get_section_media_kwargs(db, SECTION_IMAGE_SUBSCRIPTION_PURCHASE, language=db_user.language),
         )
         await callback.answer()
         return
 
+    set_tariff_image_context(tariff)
     traffic = format_traffic(tariff.traffic_limit_gb)
 
     # Проверяем есть ли у пользователя скидки по периодам
