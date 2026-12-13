@@ -105,6 +105,34 @@ def test_the_shop_window_shows_prices_without_an_account(anonymous):
     assert 'Войти' in response.text, 'вход предлагается, но не требуется'
 
 
+def test_the_shop_window_shows_only_one_month_offers(anonymous):
+    long_period = {
+        'days': 90,
+        'label': '3 месяца',
+        'price_kopeks': 77700,
+        'price_per_month_kopeks': 25900,
+        'is_highlighted': True,
+    }
+    tariffs = [
+        {**TARIFF, 'periods': [long_period, *TARIFF['periods']]},
+        {**TARIFF, 'id': 12, 'name': 'Только на квартал', 'periods': [long_period]},
+    ]
+    client = anonymous(Bot(tariffs=httpx.Response(200, json={'sales_mode': 'tariffs', 'tariffs': tariffs})))
+
+    home = client.get('/')
+    assert home.status_code == 200
+    assert '1 месяц' in home.text
+    assert '<span class="plan__amount">299\u00a0₽</span>' in home.text
+    assert '/tariffs/11?days=30' in home.text
+    assert '/tariffs/11?days=90' not in home.text
+    assert 'Только на квартал' not in home.text
+
+    catalog = client.get('/tariffs?days=90')
+    assert catalog.status_code == 200
+    assert 'Только на квартал' in catalog.text
+    assert '/tariffs/12?days=90' in catalog.text
+
+
 @pytest.mark.parametrize('path', ['/', '/tariffs'])
 def test_tariff_cards_list_configured_server_traffic_limits(anonymous, path):
     tariffs = [{**TARIFF, 'server_traffic_limits_gb': [10, 50]}, {**TARIFF, 'id': 12, 'name': 'Обычный'}]

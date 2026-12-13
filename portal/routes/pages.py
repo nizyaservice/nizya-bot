@@ -53,7 +53,6 @@ async def landing(
         'landing.html',
         {
             'tariffs': tariffs,
-            'cheapest': _cheapest(tariffs),
             'status': status,
         },
     )
@@ -175,37 +174,25 @@ async def _server_status(api: CabinetApi) -> dict[str, Any] | None:
 
 
 def _showcase(tariffs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Тарифы для витрины: только продающиеся, с готовыми сроками.
-
-    У каждого оставляем один срок — отмеченный оператором как выгодный, иначе
-    самый длинный: на витрине важна не вся сетка цен, а порядок суммы.
-    """
+    """Доступные тарифы на 30 дней по возрастанию цены."""
     showcase: list[dict[str, Any]] = []
 
     for tariff in tariffs:
         if not tariff.get('is_available', True):
             continue
-        periods = [p for p in tariff.get('periods') or [] if isinstance(p, dict) and p.get('days')]
-        if not periods:
-            continue
-        chosen = next(
-            (period for period in periods if period.get('is_highlighted')),
-            max(periods, key=lambda period: int(period.get('days') or 0)),
+        monthly = next(
+            (
+                period
+                for period in tariff.get('periods') or []
+                if isinstance(period, dict) and period.get('days') in (30, '30')
+            ),
+            None,
         )
-        showcase.append({**tariff, 'period': chosen})
+        if monthly is not None:
+            showcase.append({**tariff, 'period': monthly})
 
     showcase.sort(key=lambda item: int(item['period'].get('price_kopeks') or 0))
     return showcase[:SHOWCASE_LIMIT]
-
-
-def _cheapest(tariffs: list[dict[str, Any]]) -> int | None:
-    """Самая низкая цена за месяц среди витринных тарифов — для строки «от…»."""
-    prices = [
-        int(tariff['period'].get('price_per_month_kopeks') or 0)
-        for tariff in tariffs
-        if int(tariff['period'].get('price_per_month_kopeks') or 0) > 0
-    ]
-    return min(prices) if prices else None
 
 
 def _traffic_percent(subscription: Any) -> int | None:

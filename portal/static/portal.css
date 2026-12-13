@@ -1055,11 +1055,6 @@ body:has(.tabbar) .page {
   font-variant-numeric: tabular-nums;
 }
 
-.plan__per {
-  color: var(--muted);
-  font-size: 14px;
-}
-
 .plan__was {
   color: var(--muted);
   font-size: 14px;

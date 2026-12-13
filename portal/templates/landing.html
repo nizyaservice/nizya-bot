@@ -81,7 +81,7 @@
       <article class="feature">
         <div class="feature__icon">{{ i.icon('refresh') }}</div>
         <h3>Продление когда удобно</h3>
-        <p>Купите тариф на подгода или продлевайте каждый месяц. Автосписаний без вашего ведома нет — платите, когда решите. Новая подписка не отменяет старую</p>
+        <p>Купите тариф на полгода или продлевайте каждый месяц. Автосписаний без вашего ведома нет — платите, когда решите. Новая подписка не отменяет старую</p>
       </article>
 
       <article class="feature feature--lime">
@@ -96,10 +96,6 @@
     <section>
       <div class="section-head">
         <h2>Тарифы</h2>
-        <p>
-          {% if cheapest %}Начиная с {{ cheapest|rubles }} в месяц.{% endif %}
-          Цены видны до регистрации — почту спросим только когда дойдёт до оплаты.
-        </p>
       </div>
 
       <div class="plans">
@@ -114,9 +110,6 @@
 
             <div class="plan__price">
               <span class="plan__amount">{{ tariff.period.price_kopeks|rubles }}</span>
-              {% if tariff.period.price_per_month_kopeks and tariff.period.days > 31 %}
-                <span class="plan__per">{{ tariff.period.price_per_month_kopeks|rubles }} в месяц</span>
-              {% endif %}
             </div>
 
             <ul class="plan__specs">
