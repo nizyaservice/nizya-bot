@@ -198,6 +198,21 @@ def test_catalog_shows_tariffs_with_bot_prices(client: TestClient):
     assert '500' in response.text, 'сумма человека в шапке'
 
 
+@pytest.mark.parametrize(
+    ('description', 'visible'),
+    [('Базовый тарифный план', False), ('Для одного устройства', True)],
+)
+def test_catalog_and_confirmation_hide_only_the_default_description(logged_in, description, visible):
+    client = logged_in(Bot(_options(tariffs=[{**TARIFF_BASIC, 'description': description}])))
+
+    for path in ('/tariffs?days=30', '/tariffs/11?days=30'):
+        response = client.get(path)
+
+        assert response.status_code == 200
+        assert 'Базовый' in response.text
+        assert (description in response.text) == visible
+
+
 def test_catalog_opens_without_a_session(portal_app, bot: Bot):
     """Цену человек смотрит до регистрации — иначе он просто уйдёт."""
     portal_app.state.api_double = CabinetApi(

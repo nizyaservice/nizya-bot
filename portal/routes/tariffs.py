@@ -186,7 +186,11 @@ def _catalog_context(options: Any) -> dict[str, Any]:
         if item.get('is_daily') or item.get('is_purchased') or not periods:
             hidden += 1
             continue
-        tariffs.append({**item, 'periods': periods})
+        tariff = {**item, 'periods': periods}
+        # Бот задаёт это служебное описание при создании тарифа по умолчанию.
+        if tariff.get('description') == 'Базовый тарифный план':
+            tariff['description'] = None
+        tariffs.append(tariff)
 
     return {
         'sales_mode': data.get('sales_mode'),
