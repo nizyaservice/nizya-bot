@@ -105,6 +105,20 @@ def test_the_shop_window_shows_prices_without_an_account(anonymous):
     assert 'Войти' in response.text, 'вход предлагается, но не требуется'
 
 
+@pytest.mark.parametrize('path', ['/', '/tariffs'])
+def test_tariff_cards_list_configured_server_traffic_limits(anonymous, path):
+    tariffs = [{**TARIFF, 'server_traffic_limits_gb': [10, 50]}, {**TARIFF, 'id': 12, 'name': 'Обычный'}]
+    client = anonymous(Bot(tariffs=httpx.Response(200, json={'sales_mode': 'tariffs', 'tariffs': tariffs})))
+
+    response = client.get(path)
+
+    assert response.status_code == 200
+    html = response.text
+    assert html.count('на Антиглушилки') == 2
+    for limit in (10, 50):
+        assert f'</svg> {limit}Гб на Антиглушилки</li>' in html
+
+
 def test_the_shop_window_survives_a_silent_bot(anonymous):
     """Каталог и статус не пришли — страница всё равно открывается."""
     bot = Bot(

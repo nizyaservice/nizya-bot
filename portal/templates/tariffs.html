@@ -61,6 +61,9 @@
 
           <ul class="plan__specs">
             <li>{{ i.icon('check') }} {{ tariff.traffic_limit_label }} трафика</li>
+            {% for limit_gb in tariff.server_traffic_limits_gb|default([]) %}
+              <li>{{ i.icon('check') }} {{ limit_gb }}Гб на Антиглушилки</li>
+            {% endfor %}
             <li>{{ i.icon('check') }} {% if tariff.device_limit == 0 %}Устройства без лимита{% else %}до {{ tariff.device_limit }} {{ tariff.device_limit|plural('устройства', 'устройств', 'устройств') }}{% endif %}</li>
           </ul>
 

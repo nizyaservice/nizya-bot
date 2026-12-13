@@ -143,6 +143,14 @@ async def _build_tariff_response(
     """Build tariff model for API response with promo group discounts applied."""
     servers = []
     servers_count = 0
+    server_traffic_limits_gb: set[int] = set()
+    allowed_squads = set(tariff.allowed_squads or [])
+    for squad_uuid, configured_limit in (tariff.server_traffic_limits or {}).items():
+        if allowed_squads and squad_uuid not in allowed_squads:
+            continue
+        limit_gb = configured_limit.get('traffic_limit_gb') if isinstance(configured_limit, dict) else configured_limit
+        if type(limit_gb) is int and limit_gb > 0:
+            server_traffic_limits_gb.add(limit_gb)
 
     if tariff.allowed_squads:
         servers_count = len(tariff.allowed_squads)
@@ -290,6 +298,7 @@ async def _build_tariff_response(
         'tier_level': tariff.tier_level,
         'traffic_limit_gb': tariff.traffic_limit_gb,
         'traffic_limit_label': traffic_label,
+        'server_traffic_limits_gb': sorted(server_traffic_limits_gb),
         'is_unlimited_traffic': tariff.traffic_limit_gb == 0,
         'device_limit': actual_device_limit,
         'base_device_limit': tariff.device_limit,
