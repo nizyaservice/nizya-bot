@@ -62,12 +62,6 @@
           <ul class="plan__specs">
             <li>{{ i.icon('check') }} {{ tariff.traffic_limit_label }} трафика</li>
             <li>{{ i.icon('check') }} {% if tariff.device_limit == 0 %}Устройства без лимита{% else %}до {{ tariff.device_limit }} {{ tariff.device_limit|plural('устройства', 'устройств', 'устройств') }}{% endif %}</li>
-            {% if tariff.servers_count %}
-              <li>{{ i.icon('check') }} {{ tariff.servers_count }} {{ tariff.servers_count|plural('локация', 'локации', 'локаций') }}</li>
-            {% endif %}
-            {% if tariff.is_unlimited_traffic %}
-              <li>{{ i.icon('check') }} скорость не режется</li>
-            {% endif %}
           </ul>
 
           <div class="plan__foot">
