@@ -41,3 +41,46 @@ async def test_auth_condition_runs_on_postgres(postgres_database, auth):
         'single_method': {'vk_only', 'tg_only'},
     }[auth]
     assert usernames == expected
+
+
+@pytest.mark.asyncio
+async def test_telegram_rule_big_panel_id_and_parallel_reservation(postgres_database, monkeypatch):
+    import asyncio
+    from datetime import timedelta
+    from unittest.mock import AsyncMock
+
+    from app.database.crud.user_reminder import TELEGRAM_ACTIONS, reserve_telegram_attempt
+    from app.database.models import UserReminder, UserReminderState
+    from app.services.user_reminders import telegram_rules
+    from tests.fixtures.postgres_db import postgres_sessions
+
+    now = datetime.now(UTC)
+    panel_id = 2**32 + 11
+    monkeypatch.setattr(telegram_rules, 'get_unused_panel_accounts', AsyncMock(return_value={panel_id}))
+    tables = [User.__table__, Subscription.__table__, UserReminder.__table__, UserReminderState.__table__]
+    async with postgres_sessions(postgres_database, tables) as (first, second):
+        user = User(telegram_id=5021, first_name='T', language='ru')
+        first.add(user)
+        await first.flush()
+        audience = telegram_rules.TelegramAudience(subscription_type='trial', period='expired', unused=True)
+        subscription = Subscription(
+            user_id=user.id, status='expired', is_trial=True, remnawave_id=panel_id, end_date=now - timedelta(hours=2)
+        )
+        reminder = UserReminder(
+            name='r',
+            channels='bot',
+            button_kind=TELEGRAM_ACTIONS,
+            conditions=audience.model_dump(),
+            texts={'ru': {'title': 't', 'body': 'b'}},
+            is_active=True,
+        )
+        first.add_all([reminder, subscription])
+        await first.commit()
+        sub_id = await audience.subscription_id_query(first, now)
+        assert await first.scalar(select(sub_id).select_from(User).where(User.id == user.id)) == subscription.id
+        same_reminder = await second.get(UserReminder, reminder.id)
+        attempts = await asyncio.gather(
+            reserve_telegram_attempt(first, reminder, user.id, now=now),
+            reserve_telegram_attempt(second, same_reminder, user.id, now=now),
+        )
+        assert sorted(attempts) == [False, True]

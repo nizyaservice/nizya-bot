@@ -2,24 +2,30 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.database.models import User, UserReminder, UserReminderState
 from app.services.user_reminders.conditions import ReminderConditions, condition_clauses
 
 
+TELEGRAM_ACTIONS = 'telegram_actions'
 CHANNELS_BOT = ('bot', 'both')
 CHANNELS_CABINET = ('cabinet', 'both')
 # Встроенные первыми: builtin_key IS NULL даёт False (0) у встроенных.
 _ORDER = (UserReminder.builtin_key.is_(None), UserReminder.id)
 
 
-async def list_reminders(db: AsyncSession) -> list[UserReminder]:
-    return list((await db.execute(select(UserReminder).order_by(*_ORDER))).scalars())
+async def list_reminders(db: AsyncSession, *, cabinet_editor: bool = False) -> list[UserReminder]:
+    query = select(UserReminder).order_by(*_ORDER)
+    if cabinet_editor:
+        # В редакторе кабинета одна кнопка и своя схема условий.
+        query = query.where(UserReminder.button_kind != TELEGRAM_ACTIONS)
+    return list((await db.execute(query)).scalars())
 
 
 async def list_active_reminders(db: AsyncSession, channels: tuple[str, ...]) -> list[UserReminder]:
@@ -60,6 +66,35 @@ async def get_or_create_state(db: AsyncSession, reminder_id: int, user_id: int) 
         return await _find_state(db, reminder_id, user_id)
 
 
+async def reserve_telegram_attempt(db: AsyncSession, reminder: UserReminder, user_id: int, *, now: datetime) -> bool:
+    """Резервируем отправку до вызова Telegram: два прохода могут выбрать одного человека."""
+    current_version = await db.scalar(
+        select(UserReminder.updated_at)
+        .where(UserReminder.id == reminder.id, UserReminder.is_active.is_(True))
+        .with_for_update(read=True)
+    )
+    if current_version is None or current_version != reminder.updated_at:
+        return False
+    state = await get_or_create_state(db, reminder.id, user_id)
+    if state is None:
+        return False
+    cutoff = now - timedelta(days=reminder.repeat_every_days)
+    claimed = await db.execute(
+        update(UserReminderState)
+        .where(
+            UserReminderState.id == state.id,
+            UserReminderState.sends_count < reminder.max_sends,
+            or_(UserReminderState.last_sent_at.is_(None), UserReminderState.last_sent_at <= cutoff),
+        )
+        .values(last_sent_at=now)
+        .returning(UserReminderState.id)
+        .execution_options(synchronize_session=False)
+    )
+    reserved = claimed.scalar_one_or_none() is not None
+    await db.commit()
+    return reserved
+
+
 async def record_bot_attempt(db: AsyncSession, reminder_id: int, user_id: int, *, now: datetime, success: bool) -> None:
     state = await get_or_create_state(db, reminder_id, user_id)
     if state is None:
@@ -92,8 +127,11 @@ async def count_audience(
     now: datetime,
     telegram_only: bool,
     exclude_promo_opt_out: bool = False,
+    matching_subscription: ScalarSelect | None = None,
 ) -> int:
     clauses = condition_clauses(conditions, now=now)
+    if matching_subscription is not None:
+        clauses.append(matching_subscription.is_not(None))
     if telegram_only:
         clauses.append(User.telegram_id.is_not(None))
     if exclude_promo_opt_out:

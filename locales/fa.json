@@ -1065,6 +1065,7 @@
   "DEVICE_UUID_NOT_FOUND": "❌ UUID یافت نشد",
   "DISABLE_BUTTON": "❌ غیرفعال",
   "DISCOUNT_BONUS_DESCRIPTION": "تخفیف تمدید اشتراک",
+  "BTN_CLAIM_DISCOUNT": "🎁 دریافت تخفیف",
   "DISCOUNT_CLAIM_ALREADY": "ℹ️ تخفیف قبلاً فعال شده.",
   "DISCOUNT_CLAIM_ERROR": "❌ فعال‌سازی تخفیف ناموفق.",
   "DISCOUNT_CLAIM_EXPIRED": "⚠️ پیشنهاد منقضی شده.",

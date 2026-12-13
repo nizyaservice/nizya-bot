@@ -982,6 +982,7 @@
   "DEVICE_UUID_NOT_FOUND": "❌未找到用户UUID",
   "DISABLE_BUTTON": "❌禁用",
   "DISCOUNT_BONUS_DESCRIPTION": "续订折扣",
+  "BTN_CLAIM_DISCOUNT": "🎁 领取折扣",
   "DISCOUNT_CLAIM_ALREADY": "ℹ️折扣之前已经激活。",
   "DISCOUNT_CLAIM_ERROR": "❌激活折扣失败。请稍后再试。",
   "DISCOUNT_CLAIM_EXPIRED": "⚠️优惠活动时间已结束。",

@@ -221,3 +221,26 @@ async def test_recipients_are_resolved_without_loading_every_user():
         await admin_messages.get_target_users(AsyncMock(), 'trial_zero')
 
     users_list.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_unused_accounts_exclude_reset_counters_and_missing_panel_stats():
+    from app.external.remnawave_api import RemnaWaveAPI
+
+    api = RemnaWaveAPI('https://panel.example', '')
+    timestamp = '2026-12-01T00:00:00Z'
+    base = dict(username='test', shortUuid='s', expireAt=timestamp, updatedAt=timestamp, createdAt=timestamp)
+    counters = [
+        {'usedTrafficBytes': 0, 'lifetimeUsedTrafficBytes': 0},
+        {'usedTrafficBytes': 0, 'lifetimeUsedTrafficBytes': 3},
+        {'usedTrafficBytes': 1, 'lifetimeUsedTrafficBytes': 0},
+        None,
+        {'usedTrafficBytes': 0},
+    ]
+    service = _api_with(
+        [api._parse_user({**base, 'id': i, 'userTraffic': stats}) for i, stats in enumerate(counters, 11)]
+    )
+    with patch.object(audience, 'RemnaWaveService', return_value=service):
+        assert await audience.get_unused_panel_accounts() == {11}
+        assert await audience.get_panel_traffic_map() == {11: 0, 12: 0, 13: 1, 14: 0, 15: 0}
+    service.api_double.get_all_users_stream.assert_awaited_once()

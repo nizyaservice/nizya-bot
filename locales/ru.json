@@ -1065,6 +1065,7 @@
   "DEVICE_UUID_NOT_FOUND": "❌ UUID пользователя не найден",
   "DISABLE_BUTTON": "❌ Выключить",
   "DISCOUNT_BONUS_DESCRIPTION": "Скидка за продление подписки",
+  "BTN_CLAIM_DISCOUNT": "🎁 Получить скидку",
   "DISCOUNT_CLAIM_ALREADY": "ℹ️ Скидка уже была активирована ранее.",
   "DISCOUNT_CLAIM_ERROR": "❌ Не удалось активировать скидку. Попробуйте позже.",
   "DISCOUNT_CLAIM_EXPIRED": "⚠️ Время действия предложения истекло.",

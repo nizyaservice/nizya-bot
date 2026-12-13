@@ -44,7 +44,7 @@ PANEL_TRAFFIC_CACHE_TTL = 180.0
 #: Размер страницы обхода панели — как в live_menu_service (контракт: 1..1000).
 PANEL_PAGE_SIZE = 1000
 
-_cache: tuple[float, dict[int, int]] | None = None
+_cache: tuple[float, dict[int, int], frozenset[int]] | None = None
 
 
 class PanelAudienceUnavailableError(RuntimeError):
@@ -62,18 +62,13 @@ def reset_panel_traffic_cache() -> None:
     _cache = None
 
 
-async def get_panel_traffic_map(*, force_refresh: bool = False) -> dict[int, int]:
-    """``{panel_user_id: использовано байт}`` по всей панели, одним обходом.
-
-    Ключи карты — это и есть ответ на «аккаунт не удалён»: чего в карте нет,
-    того в панели нет.
-    """
+async def _load_panel_counters(*, force_refresh: bool = False) -> tuple[dict[int, int], frozenset[int]]:
     global _cache
 
     if not force_refresh and _cache is not None:
-        fetched_at, cached = _cache
+        fetched_at, cached, never_used = _cache
         if time.monotonic() - fetched_at < PANEL_TRAFFIC_CACHE_TTL:
-            return cached
+            return cached, never_used
 
     service = RemnaWaveService()
     if not service.is_configured:
@@ -87,9 +82,30 @@ async def get_panel_traffic_map(*, force_refresh: bool = False) -> dict[int, int
         raise PanelAudienceUnavailableError(str(error)) from error
 
     traffic = {user.id: (user.used_traffic_bytes or 0) for user in panel_users if user.id is not None}
-    _cache = (time.monotonic(), traffic)
+    never_used = frozenset(
+        user.id
+        for user in panel_users
+        if user.id is not None
+        and user.used_traffic_bytes == 0
+        and getattr(user, 'user_traffic', None) is not None
+        and user.user_traffic.has_usage_counters
+        and user.lifetime_used_traffic_bytes == 0
+    )
+    _cache = (time.monotonic(), traffic, never_used)
     logger.info('Карта расхода панели обновлена', panel_users=len(traffic))
+    return traffic, never_used
+
+
+async def get_panel_traffic_map(*, force_refresh: bool = False) -> dict[int, int]:
+    """Текущий расход аккаунтов Remnawave в байтах."""
+    traffic, _ = await _load_panel_counters(force_refresh=force_refresh)
     return traffic
+
+
+async def get_unused_panel_accounts() -> frozenset[int]:
+    """Живые аккаунты панели с нулевым текущим и пожизненным счётчиками."""
+    _, unused = await _load_panel_counters()
+    return unused
 
 
 def _panel_user_id(user: User, subscription_panel_id: int | None) -> int | None:

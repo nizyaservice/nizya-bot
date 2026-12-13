@@ -125,6 +125,7 @@ def get_admin_communications_submenu_keyboard(language: str = 'ru') -> InlineKey
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=texts.ADMIN_MESSAGES, callback_data='admin_messages')],
+            [InlineKeyboardButton(text='🔔 Автоуведомления', callback_data='trm:list:0:')],
             [
                 InlineKeyboardButton(
                     text=_t(texts, 'ADMIN_COMMUNICATIONS_POLLS', '🗳️ Опросы'),

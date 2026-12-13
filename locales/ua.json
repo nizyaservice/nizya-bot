@@ -984,6 +984,7 @@
   "DEVICE_UUID_NOT_FOUND": "❌ UUID користувача не знайдено",
   "DISABLE_BUTTON": "❌ Вимкнути",
   "DISCOUNT_BONUS_DESCRIPTION": "Знижка за продовження підписки",
+  "BTN_CLAIM_DISCOUNT": "🎁 Отримати знижку",
   "DISCOUNT_CLAIM_ALREADY": "ℹ️ Знижка вже була активована раніше.",
   "DISCOUNT_CLAIM_ERROR": "❌ Не вдалося активувати знижку. Спробуйте пізніше.",
   "DISCOUNT_CLAIM_EXPIRED": "⚠️ Час дії пропозиції закінчився.",

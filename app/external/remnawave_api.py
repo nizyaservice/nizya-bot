@@ -63,6 +63,7 @@ class UserTraffic:
     online_at: datetime | None = None
     first_connected_at: datetime | None = None
     last_connected_node_uuid: str | None = None
+    has_usage_counters: bool = True
 
 
 @dataclass
@@ -2069,6 +2070,9 @@ class RemnaWaveAPI:
             online_at=self._parse_optional_datetime(traffic_data.get('onlineAt')),
             first_connected_at=self._parse_optional_datetime(traffic_data.get('firstConnectedAt')),
             last_connected_node_uuid=traffic_data.get('lastConnectedNodeUuid'),
+            has_usage_counters=all(
+                traffic_data.get(key) is not None for key in ('usedTrafficBytes', 'lifetimeUsedTrafficBytes')
+            ),
         )
 
     def _parse_user(self, user_data: dict) -> RemnaWaveUser:

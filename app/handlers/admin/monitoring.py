@@ -131,6 +131,7 @@ def _build_notification_settings_view(language: str):
                     text=f'📆 Порог уведомления: {third_days} дн.', callback_data='admin_mon_notify_edit_nd_threshold'
                 )
             ],
+            [InlineKeyboardButton(text='🔔 Свои автоуведомления', callback_data='trm:list:0:')],
             [InlineKeyboardButton(text='🧪 Отправить все тесты', callback_data='admin_mon_notify_preview_all')],
             [InlineKeyboardButton(text='⬅️ Назад', callback_data='admin_mon_settings')],
         ]

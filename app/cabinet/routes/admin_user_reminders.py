@@ -11,7 +11,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot_factory import create_bot
-from app.database.crud.user_reminder import count_audience, get_reminder, list_reminders, reminder_stats
+from app.database.crud.user_reminder import (
+    TELEGRAM_ACTIONS,
+    count_audience,
+    get_reminder,
+    list_reminders,
+    reminder_stats,
+)
 from app.database.models import User, UserReminder
 from app.services.user_reminders.conditions import ReminderConditions, parse_conditions
 from app.services.user_reminders.texts import render_bot_message, validate_texts
@@ -92,7 +98,7 @@ async def _response(db: AsyncSession, reminder: UserReminder, stats: dict | None
 
 async def _require(db: AsyncSession, reminder_id: int) -> UserReminder:
     reminder = await get_reminder(db, reminder_id)
-    if reminder is None:
+    if reminder is None or reminder.button_kind == TELEGRAM_ACTIONS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Reminder not found')
     return reminder
 
@@ -116,7 +122,7 @@ async def list_reminders_route(
     db: AsyncSession = Depends(get_cabinet_db),
 ):
     stats = await reminder_stats(db)
-    return [await _response(db, reminder, stats) for reminder in await list_reminders(db)]
+    return [await _response(db, reminder, stats) for reminder in await list_reminders(db, cabinet_editor=True)]
 
 
 @router.post('/audience', response_model=AudienceResponse)

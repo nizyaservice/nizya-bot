@@ -1044,6 +1044,7 @@
   "DEVICE_UUID_NOT_FOUND": "❌ User UUID not found",
   "DISABLE_BUTTON": "❌ Disable",
   "DISCOUNT_BONUS_DESCRIPTION": "Renewal discount bonus",
+  "BTN_CLAIM_DISCOUNT": "🎁 Claim discount",
   "DISCOUNT_CLAIM_ALREADY": "ℹ️ This discount has already been activated.",
   "DISCOUNT_CLAIM_ERROR": "❌ Failed to activate the discount. Please try again later.",
   "DISCOUNT_CLAIM_EXPIRED": "⚠️ The offer has expired.",

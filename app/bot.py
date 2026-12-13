@@ -60,6 +60,7 @@ from app.handlers.admin import (
     subscriptions as admin_subscriptions,
     system_logs as admin_system_logs,
     tariffs as admin_tariffs,
+    telegram_reminders as admin_telegram_reminders,
     tickets as admin_tickets,
     trials as admin_trials,
     updates as admin_updates,
@@ -227,6 +228,7 @@ async def setup_bot() -> tuple[Bot, Dispatcher]:
     admin_subscriptions.register_handlers(dp)
     admin_servers.register_handlers(dp)
     admin_promocodes.register_handlers(dp)
+    admin_telegram_reminders.register_handlers(dp)
     admin_messages.register_handlers(dp)
     admin_monitoring.register_handlers(dp)
     admin_section_images.register_handlers(dp)

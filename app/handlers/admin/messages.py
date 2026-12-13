@@ -27,7 +27,6 @@ from app.keyboards.admin import (
     BROADCAST_BUTTON_ROWS,
     DEFAULT_BROADCAST_BUTTONS,
     get_admin_messages_keyboard,
-    get_broadcast_button_config,
     get_broadcast_button_labels,
     get_broadcast_history_keyboard,
     get_broadcast_media_keyboard,
@@ -36,6 +35,10 @@ from app.keyboards.admin import (
     get_media_confirm_keyboard,
     get_pinned_message_keyboard,
     get_updated_message_buttons_selector_keyboard_with_media,
+)
+from app.keyboards.broadcast import (
+    CABINET_MINIAPP_BUTTON_KEYS as CABINET_MINIAPP_BUTTON_KEYS,  # noqa: PLC0414 (публичный импорт)
+    create_broadcast_keyboard,
 )
 from app.localization.texts import get_texts
 from app.services.pinned_message_service import (
@@ -48,8 +51,6 @@ from app.services.trial_zero_audience import PanelAudienceUnavailableError, get_
 from app.states import AdminStates
 from app.utils.decorators import admin_required, error_handler
 from app.utils.message_patch import caption_exceeds_telegram_limit
-from app.utils.miniapp_buttons import BUTTON_KEY_TO_CABINET_PATH, build_miniapp_or_callback_button
-from app.utils.screen_delivery import wrap_broadcast_callback
 from app.utils.timezone import format_local_datetime, local_day_start
 
 
@@ -196,15 +197,6 @@ async def _broadcast_draft(callback: types.CallbackQuery, db_user: User, state: 
 BUTTON_ROWS = BROADCAST_BUTTON_ROWS
 DEFAULT_SELECTED_BUTTONS = DEFAULT_BROADCAST_BUTTONS
 
-CABINET_MINIAPP_BUTTON_KEYS = {
-    'balance',
-    'referrals',
-    'promocode',
-    'connect',
-    'subscription',
-    'support',
-}
-
 
 def get_message_buttons_selector_keyboard(language: str = 'ru') -> types.InlineKeyboardMarkup:
     return get_updated_message_buttons_selector_keyboard(list(DEFAULT_SELECTED_BUTTONS), language)
@@ -214,69 +206,6 @@ def get_updated_message_buttons_selector_keyboard(
     selected_buttons: list, language: str = 'ru'
 ) -> types.InlineKeyboardMarkup:
     return get_updated_message_buttons_selector_keyboard_with_media(selected_buttons, False, language)
-
-
-def create_broadcast_keyboard(
-    selected_buttons: list,
-    language: str = 'ru',
-    custom_buttons: list[dict] | None = None,
-) -> types.InlineKeyboardMarkup | None:
-    selected_buttons = selected_buttons or []
-    keyboard: list[list[types.InlineKeyboardButton]] = []
-    button_config_map = get_broadcast_button_config(language)
-
-    for row in BUTTON_ROWS:
-        row_buttons: list[types.InlineKeyboardButton] = []
-        for button_key in row:
-            if button_key not in selected_buttons:
-                continue
-            button_config = button_config_map[button_key]
-            # Метка `bc:` — чтобы экран назначения уехал новым сообщением, а
-            # сама рассылка осталась в чате (app/utils/screen_delivery.py).
-            callback_data = wrap_broadcast_callback(button_config['callback'])
-            if settings.is_cabinet_mode() and button_key in CABINET_MINIAPP_BUTTON_KEYS:
-                row_buttons.append(
-                    build_miniapp_or_callback_button(
-                        text=button_config['text'],
-                        callback_data=callback_data,
-                        cabinet_path=BUTTON_KEY_TO_CABINET_PATH.get(button_key, ''),
-                    )
-                )
-            else:
-                row_buttons.append(types.InlineKeyboardButton(text=button_config['text'], callback_data=callback_data))
-        if row_buttons:
-            keyboard.append(row_buttons)
-
-    # Append custom buttons (each on its own row)
-    if custom_buttons:
-        for btn in custom_buttons:
-            label = btn.get('label', '')
-            action_type = btn.get('action_type', 'callback')
-            action_value = btn.get('action_value', '')
-            if not label or not action_value:
-                continue
-            # Необязательный custom emoji перед текстом кнопки (#3025)
-            icon_emoji = btn.get('icon_custom_emoji_id') or None
-            if action_type == 'url':
-                keyboard.append(
-                    [types.InlineKeyboardButton(text=label, url=action_value, icon_custom_emoji_id=icon_emoji)]
-                )
-            else:
-                # callback type
-                keyboard.append(
-                    [
-                        types.InlineKeyboardButton(
-                            text=label,
-                            callback_data=wrap_broadcast_callback(action_value),
-                            icon_custom_emoji_id=icon_emoji,
-                        )
-                    ]
-                )
-
-    if not keyboard:
-        return None
-
-    return types.InlineKeyboardMarkup(inline_keyboard=keyboard)
 
 
 async def _persist_broadcast_result(

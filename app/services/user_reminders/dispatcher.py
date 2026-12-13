@@ -9,22 +9,30 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Protocol
 
 import structlog
+from aiogram.types import InlineKeyboardMarkup
 from pydantic import ValidationError
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import and_, exists, null, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.database.crud.user_reminder import CHANNELS_BOT, list_active_reminders, record_bot_attempt
+from app.database.crud.user_reminder import (
+    CHANNELS_BOT,
+    TELEGRAM_ACTIONS,
+    list_active_reminders,
+    record_bot_attempt,
+    reserve_telegram_attempt,
+)
 from app.database.models import User, UserReminderState
 from app.services.notification_types import NotificationType
+from app.services.trial_zero_audience import PanelAudienceUnavailableError
 from app.services.user_reminders.conditions import condition_clauses, parse_conditions
+from app.services.user_reminders.telegram_rules import TelegramActions, TelegramAudience, render_telegram_rule
 from app.services.user_reminders.texts import render_bot_message, validate_texts
 from app.utils.notification_prefs import is_promo_offers_enabled
 from app.utils.timezone import get_local_timezone
@@ -53,7 +61,10 @@ def is_quiet_time(now: datetime, *, start_hour: int, end_hour: int, tz) -> bool:
     return start_hour <= hour < end_hour
 
 
-Deliver = Callable[[Any, Any, Any], Awaitable[bool]]
+class Deliver(Protocol):
+    async def __call__(
+        self, user: Any, reminder: Any, bot: Any, *, rendered: tuple[str, InlineKeyboardMarkup | None] | None = None
+    ) -> bool: ...
 
 
 def bot_delivery(delivery_service) -> Deliver:
@@ -64,8 +75,8 @@ def bot_delivery(delivery_service) -> Deliver:
     py/cyclic-import).
     """
 
-    async def deliver(user, reminder, bot) -> bool:
-        text, markup = render_bot_message(reminder, user.language)
+    async def deliver(user, reminder, bot, *, rendered=None) -> bool:
+        text, markup = rendered if rendered is not None else render_bot_message(reminder, user.language)
         return await delivery_service.send_notification(
             user,
             NotificationType.USER_REMINDER,
@@ -80,7 +91,14 @@ def bot_delivery(delivery_service) -> Deliver:
 
 
 def _candidates_query(
-    reminder, conditions, *, now: datetime, exclude: set[int], limit: int, after_id: int | None = None
+    reminder,
+    conditions,
+    *,
+    now: datetime,
+    exclude: set[int],
+    limit: int,
+    after_id: int | None = None,
+    subscription_id=None,
 ):
     repeat_cutoff = now - timedelta(days=reminder.repeat_every_days)
     blocked_by_own_state = exists().where(
@@ -102,7 +120,14 @@ def _candidates_query(
         clauses.append(User.id.not_in(exclude))
     if after_id is not None:
         clauses.append(User.id > after_id)
-    return select(User).where(*clauses).order_by(User.id).limit(limit)
+    if subscription_id is not None:
+        clauses.append(subscription_id.is_not(None))
+    return (
+        select(User, subscription_id if subscription_id is not None else null())
+        .where(*clauses)
+        .order_by(User.id)
+        .limit(limit)
+    )
 
 
 async def run_reminder_pass(
@@ -125,9 +150,18 @@ async def run_reminder_pass(
         if budget <= 0:
             break
         try:
-            conditions = parse_conditions(reminder.conditions)
-        except ValidationError as error:
-            logger.warning('Напоминание с битыми условиями пропущено', reminder_id=reminder.id, error=str(error))
+            subscription_id = None
+            if reminder.button_kind == TELEGRAM_ACTIONS:
+                if not settings.is_notifications_enabled():
+                    continue
+                TelegramActions.model_validate_json(reminder.button_target)
+                audience = TelegramAudience.model_validate(reminder.conditions)
+                subscription_id = await audience.subscription_id_query(db, now)
+                conditions = parse_conditions({})
+            else:
+                conditions = parse_conditions(reminder.conditions)
+        except (ValidationError, PanelAudienceUnavailableError) as error:
+            logger.warning('Не удалось подготовить аудиторию напоминания', reminder_id=reminder.id, error=str(error))
             continue
         try:
             validate_texts(reminder.texts)
@@ -152,10 +186,16 @@ async def run_reminder_pass(
                         (
                             await db.execute(
                                 _candidates_query(
-                                    reminder, conditions, now=now, exclude=touched, limit=budget, after_id=after_id
+                                    reminder,
+                                    conditions,
+                                    now=now,
+                                    exclude=touched,
+                                    limit=budget,
+                                    after_id=after_id,
+                                    subscription_id=subscription_id,
                                 )
                             )
-                        ).scalars()
+                        ).all()
                     )
             except SQLAlchemyError as error:
                 logger.warning(
@@ -164,16 +204,23 @@ async def run_reminder_pass(
                 break
             if not users:
                 break
-            after_id = users[-1].id
-            for user in users:
+            after_id = users[-1][0].id
+            for user, matched_subscription_id in users:
                 touched.add(user.id)
                 if reminder.category == 'marketing' and not is_promo_offers_enabled(user):
                     # Отписан от промо: отмечаем попыткой, чтобы он не занимал голову очереди каждый проход.
                     await record_bot_attempt(db, reminder.id, user.id, now=now, success=False)
                     skipped += 1
                     continue
+                if subscription_id is not None and not await reserve_telegram_attempt(db, reminder, user.id, now=now):
+                    skipped += 1
+                    continue
                 try:
-                    ok = await deliver(user, reminder, bot)
+                    if subscription_id is None:
+                        ok = await deliver(user, reminder, bot)
+                    else:
+                        rendered = await render_telegram_rule(db, reminder, user, matched_subscription_id)
+                        ok = await deliver(user, reminder, bot, rendered=rendered)
                 except Exception as error:
                     logger.warning(
                         'Сбой отправки напоминания', reminder_id=reminder.id, user_id=user.id, error=str(error)

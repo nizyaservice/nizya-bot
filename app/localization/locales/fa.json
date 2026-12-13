@@ -2123,6 +2123,7 @@
   "ADDON_CART_FAILED": "❌ خرید تکمیل نشد. دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.",
   "ADDON_PURCHASE_TRAFFIC_SUCCESS": "✅ <b>ترافیک اضافه شد!</b>\n\n📈 اضافه شده: {traffic_gb} گیگابایت\n📊 محدودیت جدید: {new_limit} گیگابایت\n💰 کسر شده: {price}",
   "ADDON_PURCHASE_DEVICES_SUCCESS": "✅ <b>دستگاه‌ها اضافه شدند!</b>\n\n📱 اضافه شده: {devices_to_add} دستگاه\n📊 محدودیت جدید: {new_limit} دستگاه\n💰 کسر شده: {price}",
+  "BTN_CLAIM_DISCOUNT": "🎁 دریافت تخفیف",
   "BTN_RENEW_SUBSCRIPTION": "⏰ تمدید اشتراک",
   "BTN_TOPUP_BALANCE": "💳 شارژ موجودی",
   "PAYMENT_SUCCESS_CLOUDPAYMENTS": "✅ <b>پرداخت دریافت شد!</b>\n\n💰 مبلغ: {amount}₽\n💳 روش: CloudPayments\n💵 موجودی: {balance}₽\n\nاز شارژ شما متشکریم!",
