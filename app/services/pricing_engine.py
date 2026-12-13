@@ -66,11 +66,12 @@ class RenewalPricing:
     period_days: int
     is_tariff_mode: bool
     breakdown: dict[str, Any] = field(default_factory=dict)
+    base_price_discount: int = 0
 
     @property
     def original_total(self) -> int:
-        """Price before all discounts (group + offer)."""
-        return self.final_total + self.promo_group_discount + self.promo_offer_discount
+        """Price before all discounts."""
+        return self.final_total + self.base_price_discount + self.promo_group_discount + self.promo_offer_discount
 
 
 @dataclass(frozen=True)
@@ -618,6 +619,7 @@ class PricingEngine:
         *,
         custom_traffic_gb: int | None = None,
         user: User | None = None,
+        base_discount_percent: int = 0,
     ) -> RenewalPricing:
         """Core tariff pricing logic (raw params, no Subscription needed).
 
@@ -641,6 +643,10 @@ class PricingEngine:
                     custom_price = tariff.get_price_for_custom_days(period_days)
                     if custom_price is not None:
                         base_price = int(custom_price)
+
+        discounted_base_price = self.apply_discount(base_price, base_discount_percent)
+        base_price_discount = base_price - discounted_base_price
+        base_price = discounted_base_price
 
         # --- Extra devices (monthly × months) ---
         device_price_per_unit = (
@@ -722,6 +728,7 @@ class PricingEngine:
             period_days=period_days,
             is_tariff_mode=True,
             breakdown=breakdown,
+            base_price_discount=base_price_discount,
         )
 
     async def calculate_tariff_purchase_price(
@@ -732,6 +739,7 @@ class PricingEngine:
         device_limit: int | None = None,
         custom_traffic_gb: int | None = None,
         user: User | None = None,
+        base_discount_percent: int = 0,
     ) -> RenewalPricing:
         """Calculate price for a tariff purchase (new or renewal).
 
@@ -745,6 +753,7 @@ class PricingEngine:
             effective_device_limit,
             custom_traffic_gb=custom_traffic_gb,
             user=user,
+            base_discount_percent=base_discount_percent,
         )
 
     # ------------------------------------------------------------------

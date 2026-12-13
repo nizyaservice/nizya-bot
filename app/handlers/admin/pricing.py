@@ -128,6 +128,15 @@ TRIAL_ENTRIES: tuple[SettingEntry, ...] = (
 
 CORE_PRICING_ENTRIES: tuple[SettingEntry, ...] = (
     SettingEntry(
+        key='PORTAL_FIRST_PURCHASE_DISCOUNTS',
+        section='core',
+        label_ru='🌐 Скидка на первую покупку на сайте',
+        label_en='🌐 First purchase discount on the website',
+        action='input',
+        description_ru='Укажите срок в днях и процент, например 30:20,90:10. Введите 0, чтобы отключить скидку.',
+        description_en='Enter days and percentage, e.g. 30:20,90:10. Enter 0 to disable the discount.',
+    ),
+    SettingEntry(
         key='BASE_SUBSCRIPTION_PRICE',
         section='core',
         label_ru='💳 Базовая стоимость подписки',

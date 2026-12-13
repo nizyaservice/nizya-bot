@@ -4,11 +4,9 @@
 серверов тому, кто ещё не вошёл: решение «брать или нет» человек принимает до
 регистрации, и требовать почту ради прайс-листа — лишний рубеж на входе.
 
-Что здесь НЕ отдаётся: ничего, что зависит от конкретного человека. Цены —
-базовые, без скидок промогруппы; признаков «куплен» и «текущий» нет. Как
-только человек вошёл, портал переходит на ``/subscription/purchase-options``,
-и цены там уже с его скидками. Поэтому цена с витрины — верхняя граница: она
-может только уменьшиться после входа, но не вырасти.
+Ответ общий для всех. Для портала витрина показывает предложение на первую
+покупку. После входа ``/subscription/purchase-options`` проверяет право
+аккаунта на него и рассчитывает персональные скидки.
 
 Статус серверов берётся из общего кэша ответов панели Remnawave.
 """
@@ -36,6 +34,7 @@ router = APIRouter(prefix='/public', tags=['Cabinet:Public'])
 async def public_tariffs(
     db: AsyncSession = Depends(get_cabinet_db),
     language: str = 'ru',
+    portal: bool = False,
 ) -> dict[str, Any]:
     """Базовый прайс-лист: тарифы без ограничений по промогруппам.
 
@@ -50,16 +49,20 @@ async def public_tariffs(
 
     # Импорт внутри функции: модуль покупки тянет пол-бота, а эта ручка
     # вызывается редко — на старте приложения платить за это незачем.
-    from app.cabinet.routes.subscription_modules.purchase import _build_tariff_response
+    from app.cabinet.routes.subscription_modules.purchase import (
+        _build_tariff_response,
+        _portal_first_purchase_discounts,
+    )
 
     tariffs = await get_tariffs_for_user(db, None)
 
+    portal_discounts = await _portal_first_purchase_discounts(db, None) if portal else None
     items: list[dict[str, Any]] = []
     for tariff in tariffs:
         if getattr(tariff, 'is_daily', False):
             # Суточные тарифы оформляются своей воронкой, на витрине их нет.
             continue
-        built = await _build_tariff_response(db, tariff, None, language, None, None)
+        built = await _build_tariff_response(db, tariff, language=language, portal_discounts=portal_discounts)
         items.append(built)
 
     return {'sales_mode': 'tariffs', 'tariffs': items}

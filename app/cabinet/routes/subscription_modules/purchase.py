@@ -16,10 +16,11 @@ from typing import Any
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
+from app.config import parse_portal_first_purchase_discounts, settings
 from app.database.crud.server_squad import get_server_squad_by_uuid
 from app.database.crud.subscription import (
     create_paid_subscription,
@@ -31,7 +32,12 @@ from app.database.crud.subscription import (
     should_carry_trial_remaining_days,
 )
 from app.database.crud.tariff import get_tariff_by_id, get_tariffs_for_user
-from app.database.crud.transaction import create_transaction
+from app.database.crud.transaction import (
+    REAL_PAYMENT_METHODS,
+    addon_description_clause,
+    create_transaction,
+    emit_transaction_side_effects,
+)
 from app.database.crud.user import add_user_balance, get_user_by_id, subtract_user_balance
 from app.database.database import AsyncSessionLocal
 from app.database.models import PaymentMethod, Subscription, Tariff, Transaction, TransactionType, User
@@ -132,6 +138,31 @@ async def _ensure_tariff_not_already_active(db: AsyncSession, user_id: int, tari
         )
 
 
+async def _portal_first_purchase_discounts(db: AsyncSession, user: User | None) -> dict[int, int]:
+    discounts = parse_portal_first_purchase_discounts(settings.PORTAL_FIRST_PURCHASE_DISCOUNTS or '')
+    if not any(discounts.values()) or user is None:
+        return discounts
+    if user.has_had_paid_subscription:
+        return {}
+
+    # Покупки через внешние шлюзы и гостевой лендинг могли записать только транзакцию.
+    has_purchase = await db.scalar(
+        select(
+            exists().where(
+                Transaction.user_id == user.id,
+                Transaction.type == TransactionType.SUBSCRIPTION_PAYMENT.value,
+                Transaction.is_completed.is_(True),
+                Transaction.amount_kopeks != 0,
+                or_(
+                    Transaction.payment_method.in_(REAL_PAYMENT_METHODS),
+                    ~addon_description_clause(func.coalesce(Transaction.description, '')),
+                ),
+            )
+        )
+    )
+    return {} if has_purchase else discounts
+
+
 async def _build_tariff_response(
     db: AsyncSession,
     tariff: Tariff,
@@ -139,6 +170,8 @@ async def _build_tariff_response(
     language: str = 'ru',
     user: User | None = None,
     subscription: Subscription | None = None,
+    *,
+    portal_discounts: dict[int, int] | None = None,
 ) -> dict[str, Any]:
     """Build tariff model for API response with promo group discounts applied."""
     servers = []
@@ -175,7 +208,9 @@ async def _build_tariff_response(
     # Вычисляем доп. устройства для текущего тарифа (при продлении)
     extra_devices_count = 0
     extra_device_price_per_month = 0
+    purchased_device_limit = None
     if subscription and subscription.tariff_id == tariff.id:
+        purchased_device_limit = subscription.device_limit
         extra_devices_count = (
             max(0, (subscription.device_limit or 0) - tariff.device_limit) if tariff.device_limit else 0
         )
@@ -202,7 +237,19 @@ async def _build_tariff_response(
             original_price = base_tariff_price + extra_devices_cost
             discount_amount = 0
 
-            if promo_group:
+            if portal_discounts is not None:
+                pricing = await pricing_engine.calculate_tariff_purchase_price(
+                    tariff,
+                    period_days,
+                    device_limit=purchased_device_limit,
+                    user=user,
+                    base_discount_percent=portal_discounts.get(period_days, 0),
+                )
+                final_price = pricing.final_total
+                original_price = pricing.original_total
+                discount_amount = original_price - final_price
+                discount_percent = round(discount_amount * 100 / original_price) if original_price else 0
+            elif promo_group:
                 period_pct = promo_group.get_discount_percent('period', period_days)
                 devices_pct = promo_group.get_discount_percent('devices', period_days)
                 discounted_base = (
@@ -237,6 +284,8 @@ async def _build_tariff_response(
                 # обводит его рамкой, бот ставит подпись в кнопке.
                 'is_highlighted': tariff.highlight_period_days == period_days,
             }
+            if portal_discounts is not None and pricing.base_price_discount:
+                period_data['portal_first_purchase_discount_percent'] = portal_discounts[period_days]
 
             # Информация о доп. устройствах в цене
             if extra_devices_count > 0:
@@ -247,14 +296,14 @@ async def _build_tariff_response(
                 period_data['base_tariff_price_label'] = settings.format_price(base_tariff_price)
 
             # Add discount info if discount is applied
-            if discount_percent > 0:
+            if discount_amount > 0 or discount_percent > 0:
                 period_data['original_price_kopeks'] = original_price
                 period_data['original_price_label'] = settings.format_price(original_price)
                 period_data['original_per_month_kopeks'] = original_per_month
                 period_data['original_per_month_label'] = settings.format_price(original_per_month)
                 period_data['discount_percent'] = discount_percent
                 period_data['discount_amount_kopeks'] = discount_amount
-                period_data['discount_label'] = f'-{discount_percent}%'
+                period_data['discount_label'] = f'-{discount_percent}%' if discount_percent else ''
 
             periods.append(period_data)
 
@@ -357,6 +406,7 @@ async def get_purchase_options(
     user: User = Depends(get_current_cabinet_user),
     db: AsyncSession = Depends(get_cabinet_db),
     subscription_id: int | None = None,
+    portal: bool = False,
 ) -> dict[str, Any]:
     """Get all subscription purchase options (periods, servers, traffic, devices)."""
     try:
@@ -410,9 +460,12 @@ async def get_purchase_options(
                 _current_tariff = await get_tariff_by_id(db, current_tariff_id)
                 subscription_on_free_tariff = bool(_current_tariff is not None and _current_tariff.is_free)
 
+            portal_discounts = await _portal_first_purchase_discounts(db, user) if portal else None
             tariff_responses = []
             for tariff in tariffs:
-                tariff_data = await _build_tariff_response(db, tariff, current_tariff_id, language, user, subscription)
+                tariff_data = await _build_tariff_response(
+                    db, tariff, current_tariff_id, language, user, subscription, portal_discounts=portal_discounts
+                )
                 # In multi-tariff mode: mark purchased tariffs so frontend can filter them
                 if settings.is_multi_tariff_enabled() and tariff.id in purchased_tariff_ids:
                     tariff_data['is_purchased'] = True
@@ -685,6 +738,7 @@ async def purchase_tariff(
     request: TariffPurchaseRequest,
     user: User = Depends(get_current_cabinet_user),
     db: AsyncSession = Depends(get_cabinet_db),
+    portal: bool = False,
 ) -> dict[str, Any]:
     """Purchase a tariff (for tariffs mode)."""
     if getattr(user, 'restriction_subscription', False):
@@ -824,12 +878,16 @@ async def purchase_tariff(
             effective_device_limit = resolve_tariff_purchase_device_limit(tariff, device_limit)
 
         # Calculate price via PricingEngine (single source of truth)
+        portal_discount = 0
+        if portal and not is_daily_tariff and str(period_days) in (tariff.period_prices or {}):
+            portal_discount = (await _portal_first_purchase_discounts(db, user)).get(period_days, 0)
         result = await pricing_engine.calculate_tariff_purchase_price(
             tariff,
             period_days,
             device_limit=device_limit,
             custom_traffic_gb=custom_traffic_gb,
             user=user,
+            **({'base_discount_percent': portal_discount} if portal_discount else {}),
         )
         price_kopeks = result.final_total
         original_price = result.original_total
@@ -839,6 +897,14 @@ async def purchase_tariff(
         promo_offer_discount_percent = bd.get('offer_discount_pct', 0)
         promo_offer_discount_value = result.promo_offer_discount
         price_before_promo_offer = price_kopeks + promo_offer_discount_value
+        if portal and request.expected_price_kopeks != price_kopeks:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    'code': 'price_changed',
+                    'message': 'Цена изменилась. Откройте оформление ещё раз и подтвердите новую сумму.',
+                },
+            )
 
         # Safety guard: reject purchases whose price is zero because nothing is
         # configured. Use original_total (pre-discount price) — base_price is
@@ -862,6 +928,18 @@ async def purchase_tariff(
         # Check balance
         if price_kopeks > 0 and user.available_balance_kopeks < price_kopeks:
             missing = price_kopeks - user.available_balance_kopeks
+
+            if portal:
+                # Портал возвращает пользователя на подтверждение после пополнения.
+                # Так оплата с баланса не возобновится по другой цене из корзины.
+                raise HTTPException(
+                    status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                    detail={
+                        'code': 'insufficient_funds',
+                        'message': f'Недостаточно средств. Не хватает {settings.format_price(missing, round_kopeks=False)}',
+                        'missing_amount': missing,
+                    },
+                )
 
             # Save cart for auto-purchase after balance top-up
             if is_daily_tariff:
@@ -941,6 +1019,10 @@ async def purchase_tariff(
             description += f' (скидка {discount_percent}%)'
         if promo_offer_discount_value > 0:
             description += f' (промо -{promo_offer_discount_percent}%)'
+        if portal_discount and result.base_price_discount:
+            description += f' (первая покупка на сайте −{portal_discount}%)'
+        # На сайте право на скидку, списание и выдача подписки коммитятся вместе.
+        persistence_options = {'commit': False} if portal else {}
         success = await subtract_user_balance(
             db,
             user,
@@ -948,6 +1030,7 @@ async def purchase_tariff(
             description,
             consume_promo_offer=promo_offer_discount_value > 0,
             mark_as_paid_subscription=True,
+            **persistence_options,
         )
         if not success:
             raise HTTPException(
@@ -963,6 +1046,7 @@ async def purchase_tariff(
             amount_kopeks=price_kopeks,
             description=description,
             payment_method=PaymentMethod.BALANCE,
+            **persistence_options,
         )
 
         # Плоские копии для веток возврата средств ниже: после db.rollback()
@@ -1023,13 +1107,8 @@ async def purchase_tariff(
                 )
                 await _persist_failed_refund(refund_user_id, price_kopeks, reason, refund_error)
 
-        # С этого места деньги уже списаны и закоммичены (subtract_user_balance +
-        # create_transaction). Любая ошибка до успешного сохранения подписки без
-        # компенсации — «тихая» потеря платежа: route-level обработчик отдал бы
-        # HTTP 500 без возврата (#3031: запись в transactions есть, в subscriptions
-        # нет). Пост-persist шаги (bonus_seconds, daily-маркер, синк с панелью)
-        # остаются снаружи guard'а: их сбой не должен возвращать деньги за уже
-        # выданную подписку.
+        # В кабинете деньги уже списаны и требуют компенсации при ошибке
+        # сохранения подписки (#3031). На сайте откатывается вся покупка.
         # Новая подписка (и конверсия триала на месте) — квота новая, счётчик панели
         # обнуляем; для продления/смены тарифа решение пересчитывается ниже по настройкам.
         reset_used_traffic = True
@@ -1099,6 +1178,7 @@ async def purchase_tariff(
                     device_limit=effective_device_limit,
                     connected_squads=squads,
                     reset_used_traffic=reset_used_traffic,
+                    **persistence_options,
                 )
             else:
                 # Create new subscription (или конверсия исключённого выше триала)
@@ -1112,6 +1192,7 @@ async def purchase_tariff(
                         connected_squads=squads,
                         tariff_id=tariff.id,
                         conversion_trial=_conversion_trial,
+                        **persistence_options,
                     )
                 except IntegrityError:
                     # Partial unique index violation: user already has active subscription for this tariff
@@ -1121,11 +1202,14 @@ async def purchase_tariff(
                         user_id=refund_user_id,
                     )
                     await db.rollback()
-                    await _refund_charge(f"Возврат: тариф '{refund_tariff_name}' уже активен")
+                    if not portal:
+                        await _refund_charge(f"Возврат: тариф '{refund_tariff_name}' уже активен")
                     raise HTTPException(
                         status_code=status.HTTP_409_CONFLICT,
                         detail='You already have an active subscription for this tariff',
                     )
+            if portal:
+                await db.commit()
         except HTTPException:
             # 409-ветка выше уже вернула средства; повторная компенсация здесь
             # превратила бы одиночный возврат в двойной.
@@ -1141,11 +1225,30 @@ async def purchase_tariff(
                 exc_info=True,
             )
             await db.rollback()
-            await _refund_charge(f"Возврат: ошибка активации тарифа '{refund_tariff_name}'")
+            if not portal:
+                await _refund_charge(f"Возврат: ошибка активации тарифа '{refund_tariff_name}'")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail='Failed to process tariff purchase',
             )
+
+        if portal:
+            await emit_transaction_side_effects(
+                db,
+                transaction,
+                amount_kopeks=price_kopeks,
+                user_id=refund_user_id,
+                type=TransactionType.SUBSCRIPTION_PAYMENT,
+                payment_method=PaymentMethod.BALANCE,
+                description=description,
+            )
+            if existing_subscription:
+                try:
+                    from app.services.payment.lava import shift_lava_next_charge_after_manual_extension
+
+                    await shift_lava_next_charge_after_manual_extension(db, subscription.id, period_days)
+                except Exception as shift_error:
+                    logger.warning('Failed to shift Lava next charge on extend', error=shift_error)
 
         # Add remaining trial time to paid subscription
         if _bonus_seconds > 0 and subscription:

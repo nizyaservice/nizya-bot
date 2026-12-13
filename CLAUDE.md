@@ -290,10 +290,10 @@ Telegram **вторым ботом** (`WATCHDOG_ALERT_BOT_TOKEN`). Без зав
 - **витрина открыта без входа**: `/` (лендинг), `/tariffs`, `/status`,
   `/documents/*`. Анониму каталог отдают публичные ручки бота
   `GET /cabinet/public/{tariffs,server-status}`
-  (`app/cabinet/routes/public_catalog.py`, добавлены нами) — базовые цены без
-  скидок промогруппы; вошедшему тот же экран строится из
-  `/subscription/purchase-options`. Отсюда правило: **цена с витрины — верхняя
-  граница**, после входа она может только упасть
+  (`app/cabinet/routes/public_catalog.py`). Витрина показывает цену сайта
+  на первую покупку по заданным срокам. После входа
+  `/subscription/purchase-options` проверяет историю аккаунта и применяет
+  его персональные скидки.
 - гейт: страница, которой нужна сессия, уводит на `/login?next=<куда шёл>` и
   возвращает ровно туда (`LoginRequiredError.login_url()` + `safe_next()` в
   `deps.py`; `safe_next` отбрасывает `//чужой.сайт`). Кабинет живёт на

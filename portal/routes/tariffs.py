@@ -2,10 +2,9 @@
 
 Каталог открыт всем: цены человек смотрит до того, как заведёт аккаунт.
 Пока сессии нет, портал берёт публичную ручку бота (``/public/tariffs``) —
-там базовые цены без скидок промогруппы. Как только человек вошёл, каталог
+там цены сайта на первую покупку. Как только человек вошёл, каталог
 строится по ``/subscription/purchase-options``: те же тарифы, но с его
-скидками и отметкой текущего. Поэтому цена с витрины — верхняя граница, после
-входа она может только упасть.
+скидками и отметкой текущего. Бот проверяет, доступна ли скидка этому аккаунту.
 
 Дальше всё как прежде: подтверждение — GET (страницу можно обновить и уйти
 назад, ничего не списав), списывает только POST с CSRF-токеном. Экран
@@ -121,6 +120,7 @@ async def tariff_buy(
     tariff_id: int,
     days: int = Form(...),
     csrf_token: str = Form(''),
+    expected_price_kopeks: int | None = Form(None, ge=0),
     session: Session = Depends(require_session),
     api: CabinetApi = Depends(get_api),
     store: SessionStore = Depends(get_store),
@@ -128,11 +128,23 @@ async def tariff_buy(
     check_csrf(session, csrf_token)
 
     async def call(token: str) -> Any:
-        return await api.purchase_tariff(token, tariff_id, days)
+        return await api.purchase_tariff(token, tariff_id, days, expected_price_kopeks)
 
     try:
         result = await with_fresh_token(session, store, api, call)
     except CabinetApiError as error:
+        if error.code == 'price_changed':
+            return render(
+                request,
+                'error.html',
+                {
+                    'title': 'Цена изменилась',
+                    'message': error.detail,
+                    'back_url': f'/tariffs/{tariff_id}?days={days}',
+                },
+                status_code=409,
+                session=session,
+            )
         if error.status_code == PAYMENT_REQUIRED:
             return render(
                 request,

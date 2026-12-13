@@ -365,13 +365,29 @@ def test_bonus_points_count_towards_the_price(logged_in):
 
 
 def test_purchase_passes_the_choice_to_the_bot(client: TestClient, bot: Bot):
-    csrf = _csrf_of(client.get('/tariffs/11?days=30').text)
+    confirmation = client.get('/tariffs/11?days=30').text
+    assert 'name="expected_price_kopeks" value="29900"' in confirmation
+    csrf = _csrf_of(confirmation)
 
-    response = client.post('/tariffs/11/buy', data={'days': 30, 'csrf_token': csrf})
+    response = client.post('/tariffs/11/buy', data={'days': 30, 'csrf_token': csrf, 'expected_price_kopeks': 29900})
 
     assert response.status_code == 200
-    assert bot.purchase_calls == [{'tariff_id': 11, 'period_days': 30}]
+    assert bot.purchase_calls == [{'tariff_id': 11, 'period_days': 30, 'expected_price_kopeks': 29900}]
     assert 'успешно активирован' in response.text
+
+
+def test_price_change_links_back_to_confirmation(logged_in):
+    purchase = httpx.Response(409, json={'detail': {'code': 'price_changed', 'message': 'Подтвердите новую цену'}})
+    client = logged_in(Bot(_options(), purchase=purchase))
+    confirmation = client.get('/tariffs/11?days=30').text
+
+    response = client.post(
+        '/tariffs/11/buy', data={'days': 30, 'csrf_token': _csrf_of(confirmation), 'expected_price_kopeks': 29900}
+    )
+
+    assert response.status_code == 409
+    assert 'Подтвердите новую цену' in response.text
+    assert 'href="/tariffs/11?days=30"' in response.text
 
 
 def test_purchase_without_csrf_token_does_not_charge(client: TestClient, bot: Bot):

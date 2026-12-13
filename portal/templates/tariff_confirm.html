@@ -40,6 +40,12 @@
           <dd class="muted"><s>{{ period.original_price_kopeks|rubles }}</s> {{ period.discount_label }}</dd>
         </div>
       {% endif %}
+      {% if period.portal_first_purchase_discount_percent %}
+        <div class="row">
+          <dt>Скидка на первую покупку</dt>
+          <dd>{{ period.portal_first_purchase_discount_percent }}%</dd>
+        </div>
+      {% endif %}
       <div class="row">
         <dt>К списанию</dt>
         <dd class="num">{{ period.price_kopeks|rubles }}</dd>
@@ -55,6 +61,7 @@
     <form class="form" method="post" action="/tariffs/{{ tariff.id }}/buy" data-once>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="days" value="{{ period.days }}">
+      <input type="hidden" name="expected_price_kopeks" value="{{ period.price_kopeks }}">
       <button class="btn btn--lime btn--block" type="submit">
         {% if is_renewal %}Продлить за {{ period.price_kopeks|rubles }}{% else %}Оплатить {{ period.price_kopeks|rubles }} с баланса{% endif %}
       </button>

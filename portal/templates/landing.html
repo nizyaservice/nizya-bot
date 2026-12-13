@@ -105,7 +105,7 @@
 
             <div>
               <div class="plan__name">{{ tariff.name }}</div>
-              <div class="plan__note">{{ tariff.period.label }}</div>
+              <div class="plan__note">{{ tariff.period.label }}{% if tariff.period.portal_first_purchase_discount_percent %} · На первую покупку{% endif %}</div>
             </div>
 
             <div class="plan__price">

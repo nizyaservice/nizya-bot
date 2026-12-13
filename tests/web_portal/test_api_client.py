@@ -155,6 +155,6 @@ async def test_the_shop_window_asks_the_public_handles_without_a_token():
     await api.server_status()
 
     assert seen == [
-        ('http://bot.invalid/cabinet/public/tariffs?language=ru', None),
+        ('http://bot.invalid/cabinet/public/tariffs?language=ru&portal=true', None),
         ('http://bot.invalid/cabinet/public/server-status', None),
     ]

@@ -122,12 +122,8 @@ class CabinetApi:
     # ─── витрина до входа ───
 
     async def public_tariffs(self, language: str = 'ru') -> Any:
-        """Каталог тарифов без авторизации: базовые цены, без скидок группы.
-
-        Токен не передаём нарочно — иначе ручка вернула бы персональные цены
-        и витрина зависела бы от того, кто её открыл.
-        """
-        return await self._call('GET', f'/public/tariffs?language={language}')
+        """Каталог без авторизации с предложениями на первую покупку."""
+        return await self._call('GET', f'/public/tariffs?language={language}&portal=true')
 
     async def server_status(self) -> Any:
         """Доступность узлов. Ответ общий для всех, бот его кэширует."""
@@ -188,8 +184,8 @@ class CabinetApi:
     # ─── покупка тарифа ───
 
     async def purchase_options(self, token: str) -> Any:
-        """Каталог: тарифы с ценами уже со скидками группы и баланс человека."""
-        return await self._call('GET', '/subscription/purchase-options', token=token)
+        """Каталог с доступными скидками сайта и аккаунта."""
+        return await self._call('GET', '/subscription/purchase-options?portal=true', token=token)
 
     async def devices(self, token: str) -> Any:
         """Список устройств, их локальные имена и лимит тарифа."""
@@ -215,17 +211,17 @@ class CabinetApi:
     async def activate_promocode(self, token: str, code: str) -> Any:
         return await self._call('POST', '/promocode/activate', json={'code': code}, token=token)
 
-    async def purchase_tariff(self, token: str, tariff_id: int, period_days: int) -> Any:
-        """Купить тариф с баланса.
-
-        Цену считает бот: портал присылает только выбор человека. Иначе
-        скидка группы, промо-предложение и продление считались бы дважды и
-        расходились бы с тем, что спишется.
-        """
+    async def purchase_tariff(
+        self, token: str, tariff_id: int, period_days: int, expected_price_kopeks: int | None = None
+    ) -> Any:
+        """Купить тариф, если рассчитанная ботом цена совпадает с подтверждённой."""
+        payload = {'tariff_id': tariff_id, 'period_days': period_days}
+        if expected_price_kopeks is not None:
+            payload['expected_price_kopeks'] = expected_price_kopeks
         return await self._call(
             'POST',
-            '/subscription/purchase-tariff',
-            json={'tariff_id': tariff_id, 'period_days': period_days},
+            '/subscription/purchase-tariff?portal=true',
+            json=payload,
             token=token,
         )
 

@@ -12,6 +12,7 @@ from app.config import (
     ENV_OVERRIDE_KEYS,
     Settings,
     clear_db_period_prices,
+    parse_portal_first_purchase_discounts,
     refresh_classic_period_prices,
     refresh_period_prices,
     refresh_traffic_prices,
@@ -354,6 +355,7 @@ class BotConfigurationService:
         'MAX_ACTIVE_SUBSCRIPTIONS': 'SUBSCRIPTIONS_CORE',
         'BASE_PROMO_GROUP_PERIOD_DISCOUNTS_ENABLED': 'SUBSCRIPTIONS_CORE',
         'BASE_PROMO_GROUP_PERIOD_DISCOUNTS': 'SUBSCRIPTIONS_CORE',
+        'PORTAL_FIRST_PURCHASE_DISCOUNTS': 'SUBSCRIPTIONS_CORE',
         'PROMO_GROUP_AUTO_ASSIGN_NOTIFY_USER': 'SUBSCRIPTIONS_CORE',
         'DEFAULT_AUTOPAY_ENABLED': 'AUTOPAY',
         'DEFAULT_AUTOPAY_DAYS_BEFORE': 'AUTOPAY',
@@ -1150,6 +1152,11 @@ class BotConfigurationService:
                 'Массовый пересчёт порогов уведомлений не рассылает. Письмо отдельно выключается в '
                 'редакторе email-шаблонов (тип «Назначена промогруппа»).'
             ),
+        },
+        'PORTAL_FIRST_PURCHASE_DISCOUNTS': {
+            'description': 'Скидка от базовой цены при первой покупке подписки через сайт.',
+            'format': 'Срок в днях и процент через двоеточие. Несколько сроков через запятую. 0 отключает скидку.',
+            'example': '30:20,90:10',
         },
         'AUTO_PURCHASE_AFTER_TOPUP_ENABLED': {
             'description': (
@@ -2239,6 +2246,9 @@ class BotConfigurationService:
         if raw_value is None:
             return None
 
+        if key == 'PORTAL_FIRST_PURCHASE_DISCOUNTS':
+            parse_portal_first_purchase_discounts(raw_value)
+
         definition = cls.get_definition(key)
         python_type = definition.python_type
 
@@ -2263,6 +2273,9 @@ class BotConfigurationService:
         if value is None:
             return None
 
+        if key == 'PORTAL_FIRST_PURCHASE_DISCOUNTS':
+            parse_portal_first_purchase_discounts(str(value))
+
         definition = cls.get_definition(key)
         python_type = definition.python_type
 
@@ -2279,6 +2292,9 @@ class BotConfigurationService:
 
         if text.lower() in {'отмена', 'cancel'}:
             raise ValueError('Ввод отменен пользователем')
+
+        if key == 'PORTAL_FIRST_PURCHASE_DISCOUNTS':
+            parse_portal_first_purchase_discounts(text)
 
         if definition.is_optional and text.lower() in {'none', 'null', 'пусто', ''}:
             return None

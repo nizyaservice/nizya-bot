@@ -81,6 +81,26 @@ def transliterate_cyrillic(value: str) -> str:
 logger = structlog.get_logger(__name__)
 
 
+def parse_portal_first_purchase_discounts(value: str) -> dict[int, int]:
+    """Parse comma-separated day/percentage pairs from the portal pricing setting."""
+    value = value.strip()
+    if value in {'', '0'}:
+        return {}
+
+    discounts: dict[int, int] = {}
+    for pair in value.split(','):
+        try:
+            days, percent = map(int, pair.split(':'))
+        except ValueError:
+            raise ValueError('Укажите сроки и проценты в формате 30:20,90:10 или 0 для отключения.') from None
+        if not 1 <= days <= 3650 or not 0 <= percent <= 100:
+            raise ValueError('Срок должен быть от 1 до 3650 дней, скидка — от 0 до 100%.')
+        if days in discounts:
+            raise ValueError(f'Срок {days} дней указан дважды.')
+        discounts[days] = percent
+    return discounts
+
+
 # Заглушки, которыми шаблон .env и руки администратора заполняют ненужные поля.
 PLACEHOLDER_VALUE_PREFIXES: tuple[str, ...] = ('change_me', '#')
 PLACEHOLDER_VALUE_WORDS: frozenset[str] = frozenset({'none', 'null', 'nil', '-', 'todo'})
@@ -424,6 +444,7 @@ class Settings(BaseSettings):
 
     BASE_PROMO_GROUP_PERIOD_DISCOUNTS_ENABLED: bool = False
     BASE_PROMO_GROUP_PERIOD_DISCOUNTS: str = ''
+    PORTAL_FIRST_PURCHASE_DISCOUNTS: str = ''
     # Сообщать человеку (в Telegram или на подтверждённую почту), что ему
     # автоматически назначена промогруппа за траты. Админ узнаёт об этом отдельно.
     PROMO_GROUP_AUTO_ASSIGN_NOTIFY_USER: bool = True
@@ -3817,6 +3838,12 @@ class Settings(BaseSettings):
 
     def is_base_promo_group_period_discount_enabled(self) -> bool:
         return self.BASE_PROMO_GROUP_PERIOD_DISCOUNTS_ENABLED
+
+    @field_validator('PORTAL_FIRST_PURCHASE_DISCOUNTS')
+    @classmethod
+    def validate_portal_first_purchase_discounts(cls, value: str) -> str:
+        parse_portal_first_purchase_discounts(value)
+        return value
 
     def get_base_promo_group_period_discounts(self) -> dict[int, int]:
         try:

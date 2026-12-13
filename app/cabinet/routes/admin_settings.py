@@ -291,6 +291,8 @@ async def update_setting(
         await bot_configuration_service.set_value(db, key, value)
     except ReadOnlySettingError as error:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
     await _sync_maintenance_mode_if_needed(key)
     await db.commit()
 

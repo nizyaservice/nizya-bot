@@ -48,11 +48,12 @@
               <span class="plan__amount">{{ tariff.period.price_kopeks|rubles }}</span>
               {% if tariff.period.original_price_kopeks %}
                 <span class="plan__was">{{ tariff.period.original_price_kopeks|rubles }}</span>
-                <span class="badge badge--ok">{{ tariff.period.discount_label }}</span>
+                {% if tariff.period.discount_label %}<span class="badge badge--ok">{{ tariff.period.discount_label }}</span>{% endif %}
               {% endif %}
             </div>
             <div class="plan__note">
               {{ tariff.period.label }}
+              {% if tariff.period.portal_first_purchase_discount_percent %} · На первую покупку{% endif %}
               {% if tariff.period.days > 31 and tariff.period.price_per_month_kopeks %}
                 · {{ tariff.period.price_per_month_kopeks|rubles }} в месяц
               {% endif %}
