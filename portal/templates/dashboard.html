@@ -52,7 +52,7 @@
 
         <div class="stat">
           <div class="stat__label">Устройства</div>
-          <div class="stat__value">{{ subscription.device_limit }}<small> в тарифе</small></div>
+          <div class="stat__value">{{ '∞' if subscription.device_limit == 0 else subscription.device_limit }}<small> в тарифе</small></div>
         </div>
       </div>
 

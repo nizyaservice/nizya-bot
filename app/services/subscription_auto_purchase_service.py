@@ -58,6 +58,7 @@ from app.services.traffic_reset_policy import lift_panel_traffic_limit, should_r
 from app.services.user_cart_service import user_cart_service
 from app.utils.formatters import format_days_declension
 from app.utils.pricing_utils import format_period_description
+from app.utils.subscription_utils import has_unlimited_devices, resolve_tariff_purchase_device_limit
 from app.utils.timezone import format_local_datetime
 
 
@@ -984,7 +985,9 @@ async def _auto_purchase_tariff(
             # Продлеваем существующую подписку
             # Сохраняем докупленные устройства при продлении того же тарифа
             if existing_subscription.tariff_id == tariff.id:
-                effective_device_limit = max(tariff.device_limit or 0, existing_subscription.device_limit or 0)
+                effective_device_limit = resolve_tariff_purchase_device_limit(
+                    tariff, existing_subscription.device_limit
+                )
             else:
                 effective_device_limit = tariff.device_limit
             subscription = await extend_subscription(
@@ -1640,7 +1643,7 @@ async def _auto_add_devices(
         tariff_max_device_limit = settings.MAX_DEVICES_LIMIT if settings.MAX_DEVICES_LIMIT > 0 else None
 
     # Block purchase if device price is 0 or negative (purchase unavailable for this tariff)
-    if not tariff_device_price or tariff_device_price <= 0:
+    if has_unlimited_devices(subscription, tariff) or not tariff_device_price or tariff_device_price <= 0:
         logger.warning(
             '🔁 Автопокупка устройств: докупка устройств недоступна для тарифа, корзина удалена',
             format_user_id=_format_user_id(user),
@@ -1740,7 +1743,7 @@ async def _auto_add_devices(
     old_device_limit = subscription.device_limit or 1
     new_device_limit = old_device_limit + devices_to_add
 
-    if tariff_max_device_limit and new_device_limit > tariff_max_device_limit:
+    if subscription.device_limit == 0 or (tariff_max_device_limit and new_device_limit > tariff_max_device_limit):
         # Concurrent modification exceeded limit — refund
         user_refund = await db.execute(
             select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)

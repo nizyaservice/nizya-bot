@@ -105,7 +105,11 @@ from app.utils.pricing_utils import (
 )
 from app.utils.promo_offer import get_user_active_promo_discount_percent
 from app.utils.subscription_time import days_left_rounded_up
-from app.utils.subscription_utils import get_happ_cryptolink_redirect_link
+from app.utils.subscription_utils import (
+    get_happ_cryptolink_redirect_link,
+    has_unlimited_devices,
+    resolve_tariff_purchase_device_limit,
+)
 from app.utils.telegram_webapp import (
     TelegramWebAppAuthError,
     parse_webapp_init_data,
@@ -6187,7 +6191,7 @@ async def update_subscription_devices_endpoint(
         tariff_max_device_limit = settings.MAX_DEVICES_LIMIT if settings.MAX_DEVICES_LIMIT > 0 else None
 
     # Block purchase if device price is 0 (purchase unavailable for this tariff)
-    if not tariff_device_price or tariff_device_price <= 0:
+    if has_unlimited_devices(subscription, tariff) or not tariff_device_price or tariff_device_price <= 0:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             detail={'code': 'devices_unavailable', 'message': 'Докупка устройств недоступна'},
@@ -6314,7 +6318,8 @@ async def update_subscription_devices_endpoint(
         actual_current = subscription.device_limit or 1
         actual_delta = new_devices - actual_current
 
-        if actual_delta <= 0 or (tariff_max_device_limit and new_devices > tariff_max_device_limit):
+        already_applied = subscription.device_limit == 0 or actual_delta <= 0
+        if already_applied or (tariff_max_device_limit and new_devices > tariff_max_device_limit):
             # Concurrent request already applied the change or pushed limit beyond max — refund
             user_refund = await db.execute(
                 select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)
@@ -6322,7 +6327,7 @@ async def update_subscription_devices_endpoint(
             refund_user = user_refund.scalar_one()
             refund_user.balance_kopeks += price_to_charge
             await db.commit()
-            if actual_delta <= 0:
+            if already_applied:
                 raise HTTPException(
                     status.HTTP_409_CONFLICT,
                     detail={
@@ -6777,7 +6782,7 @@ async def purchase_tariff_endpoint(
     if subscription:
         # Preserve extra purchased devices when renewing the same tariff
         if subscription.tariff_id == tariff.id:
-            effective_device_limit = max(tariff.device_limit or 0, subscription.device_limit or 0)
+            effective_device_limit = resolve_tariff_purchase_device_limit(tariff, subscription.device_limit)
         else:
             effective_device_limit = tariff.device_limit
         # Смена/продление тарифа

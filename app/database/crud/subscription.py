@@ -1131,6 +1131,14 @@ async def _is_free_source_tariff(db: AsyncSession, tariff_id: int) -> bool:
         return False
 
 
+async def apply_unlimited_tariff_devices(db: AsyncSession, subscription: Subscription) -> None:
+    """Apply the tariff's unlimited device allowance when a new period is granted."""
+    if subscription.tariff_id is not None and subscription.device_limit != 0:
+        tariff_device_limit = await db.scalar(select(Tariff.device_limit).where(Tariff.id == subscription.tariff_id))
+        if tariff_device_limit == 0:
+            subscription.device_limit = 0
+
+
 async def extend_subscription(
     db: AsyncSession,
     subscription: Subscription,
@@ -1376,6 +1384,8 @@ async def extend_subscription(
         old_devices = subscription.device_limit
         subscription.device_limit = device_limit
         logger.info('📱 Обновлен лимит устройств', old_devices=old_devices, device_limit=device_limit)
+    if days > 0:
+        await apply_unlimited_tariff_devices(db, subscription)
 
     if connected_squads is not None:
         # Не перезаписываем существующие сквады пустым списком
@@ -1578,6 +1588,9 @@ async def add_subscription_devices(db: AsyncSession, subscription: Subscription,
         .execution_options(populate_existing=True)
     )
     subscription = locked_result.scalar_one()
+
+    if subscription.device_limit == 0:
+        return subscription
 
     # Check max device limit
     max_devices = settings.MAX_DEVICES_LIMIT
@@ -3160,6 +3173,7 @@ async def update_daily_charge_time(
     """Обновляет время последнего суточного списания и продлевает подписку на 1 день."""
     now = charge_time or datetime.now(UTC)
     subscription.last_daily_charge_at = now
+    await apply_unlimited_tariff_devices(db, subscription)
 
     # Продлеваем подписку на 1 день от текущего момента
     new_end_date = now + timedelta(days=1)

@@ -968,7 +968,11 @@ class CasheraPaymentMixin:
                 await db.commit()
                 return True
 
-            from app.database.crud.subscription import _lock_subscription_row, reconcile_tariff_traffic_limit
+            from app.database.crud.subscription import (
+                _lock_subscription_row,
+                apply_unlimited_tariff_devices,
+                reconcile_tariff_traffic_limit,
+            )
             from app.database.crud.transaction import create_transaction, emit_transaction_side_effects
             from app.services.grace_access_echo import undo_grace_overlay_echo
 
@@ -976,6 +980,7 @@ class CasheraPaymentMixin:
             await undo_grace_overlay_echo(db, subscription)
             subscription.extend_subscription(record.charge_days)
             await reconcile_tariff_traffic_limit(db, subscription)
+            await apply_unlimited_tariff_devices(db, subscription)
 
             # Списание по локально отменённой записи: деньги взяты — продлеваем, но
             # запись не воскрешаем и повторяем удалённую отмену.

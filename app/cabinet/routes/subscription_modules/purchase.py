@@ -50,6 +50,7 @@ from app.services.subscription_service import SubscriptionService
 from app.services.traffic_reset_policy import should_reset_traffic_on_tariff_purchase
 from app.services.user_cart_service import user_cart_service
 from app.utils.pricing_utils import calculate_price_per_month, format_period_description
+from app.utils.subscription_utils import resolve_tariff_purchase_device_limit
 from app.utils.timezone import format_local_datetime
 
 from ...dependencies import get_cabinet_db, get_current_cabinet_user
@@ -167,7 +168,9 @@ async def _build_tariff_response(
     extra_devices_count = 0
     extra_device_price_per_month = 0
     if subscription and subscription.tariff_id == tariff.id:
-        extra_devices_count = max(0, (subscription.device_limit or 0) - (tariff.device_limit or 0))
+        extra_devices_count = (
+            max(0, (subscription.device_limit or 0) - tariff.device_limit) if tariff.device_limit else 0
+        )
         if extra_devices_count > 0:
             extra_device_price_per_month = (
                 tariff.device_price_kopeks if tariff.device_price_kopeks is not None else settings.PRICE_PER_DEVICE
@@ -264,7 +267,7 @@ async def _build_tariff_response(
             price_per_day = pricing_engine.apply_discount(price_per_day, custom_days_discount_percent)
 
     # Apply discount to device price if applicable
-    device_price = tariff.device_price_kopeks if tariff.device_price_kopeks is not None else 0
+    device_price = (tariff.device_price_kopeks or 0) if tariff.device_limit != 0 else 0
     original_device_price = device_price
     device_discount_percent = 0
     if promo_group and device_price > 0:
@@ -275,7 +278,7 @@ async def _build_tariff_response(
     # Показываем реальное количество устройств (с докупленными) для текущего тарифа
     actual_device_limit = tariff.device_limit
     if subscription and subscription.tariff_id == tariff.id:
-        actual_device_limit = max(tariff.device_limit or 0, subscription.device_limit or 0)
+        actual_device_limit = resolve_tariff_purchase_device_limit(tariff, subscription.device_limit)
 
     response: dict[str, Any] = {
         'id': tariff.id,
@@ -809,8 +812,7 @@ async def purchase_tariff(
         effective_device_limit = tariff.device_limit
         if existing_subscription and existing_subscription.tariff_id == tariff.id:
             device_limit = existing_subscription.device_limit
-            if (existing_subscription.device_limit or 0) > (tariff.device_limit or 0):
-                effective_device_limit = existing_subscription.device_limit
+            effective_device_limit = resolve_tariff_purchase_device_limit(tariff, device_limit)
 
         # Calculate price via PricingEngine (single source of truth)
         result = await pricing_engine.calculate_tariff_purchase_price(

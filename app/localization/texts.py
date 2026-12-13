@@ -227,10 +227,8 @@ class Texts:
     def format_device_limit(limit: int | None) -> str:
         """Format a device limit for display. 0/None означает «без ограничения».
 
-        При выключенном HWID RemnaWave отдаёт device_limit = 0, и
-        resolve_hwid_device_limit сам трактует <= 0 как «лимит в панель не
-        слать». Показывать это пользователю нулём нельзя: «Устройства: 3 / 0»
-        читается как «устройств не осталось», хотя ограничения нет вовсе.
+        При выключенном HWID RemnaWave отдаёт device_limit = 0.
+        В интерфейсе безлимит отображается как «∞», например «Устройства: 3 / ∞».
         """
         if not limit or limit <= 0:
             return '∞'

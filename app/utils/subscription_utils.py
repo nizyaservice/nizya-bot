@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.database.models import Subscription
+from app.database.models import Subscription, Tariff
 
 
 logger = structlog.get_logger(__name__)
@@ -153,6 +153,18 @@ def resolve_min_device_limit(tariff: object | None = None) -> int:
         return 1
 
 
+def resolve_tariff_purchase_device_limit(tariff: Tariff, current_device_limit: int | None = None) -> int:
+    """Keep purchased devices when buying the same tariff, unless it includes unlimited devices."""
+    if tariff.device_limit == 0:
+        return 0
+    return max(tariff.device_limit or 0, current_device_limit or 0)
+
+
+def has_unlimited_devices(subscription: Subscription | None = None, tariff: Tariff | None = None) -> bool:
+    """Whether an existing limit or the tariff includes unlimited devices."""
+    return getattr(subscription, 'device_limit', None) == 0 or getattr(tariff, 'device_limit', None) == 0
+
+
 def resolve_hwid_device_limit(subscription: Subscription | None) -> int | None:
     """Return a device limit value for RemnaWave payloads when selection is enabled.
 
@@ -208,6 +220,11 @@ def resolve_hwid_device_limit_for_payload(
     import structlog
 
     _logger = structlog.get_logger('resolve_hwid_device_limit')
+
+    # RemnaWave uses its fallback when this field is omitted. For a tariff
+    # with unlimited devices send 0 explicitly, including on an existing user.
+    if subscription and getattr(subscription, 'tariff_id', None) is not None and subscription.device_limit == 0:
+        return 0
 
     resolved_limit = resolve_hwid_device_limit(subscription)
     if resolved_limit is not None:

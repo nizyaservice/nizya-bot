@@ -41,6 +41,7 @@ from app.utils.legacy_subscription import is_legacy_subscription as _legacy_subs
 from app.utils.photo_message import edit_or_answer_photo
 from app.utils.promo_offer import get_user_active_promo_discount_percent
 from app.utils.subscription_time import local_days_until
+from app.utils.subscription_utils import has_unlimited_devices, resolve_tariff_purchase_device_limit
 
 
 logger = structlog.get_logger(__name__)
@@ -222,9 +223,8 @@ def format_tariffs_list_text(
 
         # Компактный формат: Название — 250 ГБ / 10 📱 от 179₽🔥
         purchased_mark = ' ✅' if tariff.id in purchased_tariff_ids else ''
-        lines.append(
-            f'<b>{html.escape(tariff.name)}</b>{purchased_mark} — {traffic} / {tariff.device_limit} 📱 {price_text}'
-        )
+        devices = Texts.format_device_limit(tariff.device_limit)
+        lines.append(f'<b>{html.escape(tariff.name)}</b>{purchased_mark} — {traffic} / {devices} 📱 {price_text}')
 
         # Описание тарифа если есть
         if tariff.description:
@@ -539,7 +539,7 @@ def format_tariff_info_for_user(
     text = texts.t(
         'TARIFF_PURCHASE_INFO',
         '📦 <b>{name}</b>\n\n<b>Параметры:</b>\n• Трафик: {traffic}\n• Устройств: {devices}\n',
-    ).format(name=html.escape(tariff.name), traffic=traffic, devices=tariff.device_limit)
+    ).format(name=html.escape(tariff.name), traffic=traffic, devices=Texts.format_device_limit(tariff.device_limit))
 
     if tariff.description:
         text += f'\n📝 {html.escape(tariff.description)}\n'
@@ -1014,7 +1014,7 @@ async def _proceed_with_selected_tariff(
                 ).format(
                     name=html.escape(tariff.name),
                     traffic=traffic,
-                    devices=tariff.device_limit,
+                    devices=Texts.format_device_limit(tariff.device_limit),
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
                     balance=format_balance_kopeks(user_balance),
@@ -1420,7 +1420,9 @@ async def handle_custom_confirm(
             # Продлеваем существующую подписку и обновляем параметры тарифа
             # Сохраняем докупленные устройства при продлении того же тарифа
             if existing_subscription.tariff_id == tariff.id:
-                effective_device_limit = max(tariff.device_limit or 0, existing_subscription.device_limit or 0)
+                effective_device_limit = resolve_tariff_purchase_device_limit(
+                    tariff, existing_subscription.device_limit
+                )
             else:
                 effective_device_limit = tariff.device_limit
             subscription = await extend_subscription(
@@ -1576,7 +1578,7 @@ async def handle_custom_confirm(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic_display,
-                devices=tariff.device_limit,
+                devices=Texts.format_device_limit(tariff.device_limit),
                 period=format_period(custom_days),
                 price=format_price_kopeks(total_price),
             ),
@@ -1730,7 +1732,7 @@ async def select_tariff_period(
     discount_percent = (
         round((1 - final_price / original_price) * 100) if original_price > 0 and total_discount > 0 else 0
     )
-    shown_device_limit = device_limit if device_limit is not None else tariff.device_limit
+    shown_device_limit = tariff.device_limit if tariff.device_limit == 0 or device_limit is None else device_limit
 
     # Проверяем баланс
     user_balance = db_user.available_balance_kopeks
@@ -1760,7 +1762,7 @@ async def select_tariff_period(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=shown_device_limit,
+                devices=Texts.format_device_limit(shown_device_limit),
                 period=format_period(period),
                 discount=discount_text,
                 total=format_price_kopeks(final_price),
@@ -1996,7 +1998,9 @@ async def confirm_tariff_purchase(
         if settings.is_multi_tariff_enabled():
             if existing_subscription and existing_subscription.tariff_id == tariff.id:
                 # Extend existing subscription for this tariff
-                effective_device_limit = max(tariff.device_limit or 0, existing_subscription.device_limit or 0)
+                effective_device_limit = resolve_tariff_purchase_device_limit(
+                    tariff, existing_subscription.device_limit
+                )
                 subscription = await extend_subscription(
                     db,
                     existing_subscription,
@@ -2063,7 +2067,9 @@ async def confirm_tariff_purchase(
             # Legacy single-subscription: extend or switch
             # Сохраняем докупленные устройства при продлении того же тарифа
             if existing_subscription.tariff_id == tariff.id:
-                effective_device_limit = max(tariff.device_limit or 0, existing_subscription.device_limit or 0)
+                effective_device_limit = resolve_tariff_purchase_device_limit(
+                    tariff, existing_subscription.device_limit
+                )
             else:
                 effective_device_limit = tariff.device_limit
             subscription = await extend_subscription(
@@ -2285,7 +2291,7 @@ async def confirm_tariff_purchase(
         ).format(
             name=html.escape(tariff.name),
             traffic=traffic,
-            devices=tariff.device_limit,
+            devices=Texts.format_device_limit(tariff.device_limit),
             period=format_period(period),
             price=format_price_kopeks(final_price),
         ),
@@ -2597,7 +2603,7 @@ async def confirm_daily_tariff_purchase(
         ).format(
             name=html.escape(tariff.name),
             traffic=traffic,
-            devices=tariff.device_limit,
+            devices=Texts.format_device_limit(tariff.device_limit),
             price=format_price_kopeks(final_daily_price),
         ),
         keyboard=InlineKeyboardMarkup(
@@ -2623,7 +2629,7 @@ async def confirm_daily_tariff_purchase(
 
 def _calc_extra_devices_cost(tariff: Tariff, subscription_device_limit: int, period_days: int) -> int:
     """Рассчитывает стоимость дополнительных устройств сверх тарифа для периода."""
-    additional = max(0, subscription_device_limit - (tariff.device_limit or 1))
+    additional = max(0, subscription_device_limit - (tariff.device_limit or 1)) if tariff.device_limit != 0 else 0
     if additional <= 0:
         return 0
     device_price = getattr(tariff, 'device_price_kopeks', None) or 0
@@ -2882,7 +2888,9 @@ async def show_tariff_extend(
             'TARIFF_RENEW_PERIOD_DISCOUNTS_HINT', '\n🎁 <i>Скидки зависят от выбранного периода</i>'
         )
 
-    actual_device_limit = subscription.device_limit or tariff.device_limit
+    actual_device_limit = (
+        0 if has_unlimited_devices(subscription, tariff) else (subscription.device_limit or tariff.device_limit)
+    )
 
     await edit_or_answer_photo(
         callback=callback,
@@ -2897,7 +2905,7 @@ async def show_tariff_extend(
             discount_hint=discount_hint,
             name=html.escape(tariff.name),
             traffic=traffic,
-            devices=actual_device_limit,
+            devices=Texts.format_device_limit(actual_device_limit),
         ),
         keyboard=get_tariff_extend_keyboard(
             tariff,
@@ -2946,7 +2954,9 @@ async def select_tariff_extend_period(
     if not subscription:
         await callback.answer(texts.t('SUBSCRIPTION_NOT_FOUND', '❌ Подписка не найдена'), show_alert=True)
         return
-    actual_device_limit = subscription.device_limit or tariff.device_limit
+    actual_device_limit = (
+        0 if has_unlimited_devices(subscription, tariff) else (subscription.device_limit or tariff.device_limit)
+    )
 
     # Calculate price via PricingEngine (per-category discounts: period + devices)
     from app.services.pricing_engine import pricing_engine
@@ -2991,7 +3001,7 @@ async def select_tariff_extend_period(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=actual_device_limit,
+                devices=Texts.format_device_limit(actual_device_limit),
                 period=format_period(period),
                 discount=discount_text,
                 total=format_price_kopeks(final_price),
@@ -3120,7 +3130,9 @@ async def confirm_tariff_extend(
         )
         return
 
-    actual_device_limit = subscription.device_limit or tariff.device_limit
+    actual_device_limit = (
+        0 if has_unlimited_devices(subscription, tariff) else (subscription.device_limit or tariff.device_limit)
+    )
 
     from app.database.crud.user import lock_user_for_pricing
 
@@ -3265,7 +3277,7 @@ async def confirm_tariff_extend(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=actual_device_limit,
+                devices=Texts.format_device_limit(actual_device_limit),
                 period=format_period(period),
                 price=format_price_kopeks(final_price),
             ),
@@ -3360,7 +3372,8 @@ def format_tariff_switch_list_text(
                     price=format_price_kopeks(min_price, compact=True), icon=discount_icon
                 )
 
-        lines.append(f'<b>{html.escape(tariff.name)}</b> — {traffic} / {tariff.device_limit} 📱 {price_text}')
+        devices = Texts.format_device_limit(tariff.device_limit)
+        lines.append(f'<b>{html.escape(tariff.name)}</b> — {traffic} / {devices} 📱 {price_text}')
 
         if tariff.description:
             lines.append(f'<i>{html.escape(tariff.description)}</i>')
@@ -3690,7 +3703,7 @@ async def select_tariff_switch(
                 ).format(
                     name=html.escape(tariff.name),
                     traffic=traffic,
-                    devices=tariff.device_limit,
+                    devices=Texts.format_device_limit(tariff.device_limit),
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
                     balance=format_balance_kopeks(user_balance),
@@ -3745,7 +3758,7 @@ async def select_tariff_switch(
         info_text = texts.t(
             'TARIFF_SWITCH_NEW_TARIFF_INFO',
             '📦 <b>{name}</b>\n\n<b>Параметры нового тарифа:</b>\n• Трафик: {traffic}\n• Устройств: {devices}\n',
-        ).format(name=html.escape(tariff.name), traffic=traffic, devices=tariff.device_limit)
+        ).format(name=html.escape(tariff.name), traffic=traffic, devices=Texts.format_device_limit(tariff.device_limit))
 
         if tariff.description:
             info_text += f'\n📝 {html.escape(tariff.description)}\n'
@@ -3847,7 +3860,7 @@ async def select_tariff_switch_period(
                 current=current_tariff_name,
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=tariff.device_limit,
+                devices=Texts.format_device_limit(tariff.device_limit),
                 time_info=time_info,
                 discount=discount_text,
                 total=format_price_kopeks(final_price),
@@ -4001,7 +4014,7 @@ async def confirm_tariff_switch(
         # Обновляем подписку с новыми параметрами тарифа
         # Сохраняем докупленные устройства при продлении того же тарифа
         if subscription.tariff_id == tariff.id:
-            effective_device_limit = max(tariff.device_limit or 0, subscription.device_limit or 0)
+            effective_device_limit = resolve_tariff_purchase_device_limit(tariff, subscription.device_limit)
         else:
             effective_device_limit = tariff.device_limit
         subscription = await extend_subscription(
@@ -4130,7 +4143,7 @@ async def confirm_tariff_switch(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=tariff.device_limit,
+                devices=Texts.format_device_limit(tariff.device_limit),
                 price=format_price_kopeks(final_price),
                 time_info=time_info,
             ),
@@ -4418,7 +4431,7 @@ async def confirm_daily_tariff_switch(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=tariff.device_limit,
+                devices=Texts.format_device_limit(tariff.device_limit),
                 price=format_price_kopeks(final_daily_price),
             ),
             keyboard=InlineKeyboardMarkup(
@@ -4571,7 +4584,8 @@ def format_instant_switch_list_text(
         else:
             cost_text = texts.t('TARIFF_SWITCH_FREE_LABEL', '⬇️ Бесплатно')
 
-        lines.append(f'<b>{html.escape(tariff.name)}</b> — {traffic} / {tariff.device_limit} 📱 {cost_text}')
+        devices = Texts.format_device_limit(tariff.device_limit)
+        lines.append(f'<b>{html.escape(tariff.name)}</b> — {traffic} / {devices} 📱 {cost_text}')
 
         if tariff.description:
             lines.append(f'<i>{html.escape(tariff.description)}</i>')
@@ -4885,10 +4899,10 @@ async def preview_instant_switch(
                 ).format(
                     current=html.escape(current_tariff.name),
                     current_traffic=current_traffic,
-                    current_devices=current_tariff.device_limit,
+                    current_devices=Texts.format_device_limit(current_tariff.device_limit),
                     name=html.escape(new_tariff.name),
                     traffic=traffic,
-                    devices=new_tariff.device_limit,
+                    devices=Texts.format_device_limit(new_tariff.device_limit),
                     price=format_price_kopeks(daily_price),
                     discount=discount_text,
                     balance=format_balance_kopeks(user_balance),
@@ -4950,10 +4964,10 @@ async def preview_instant_switch(
                 ).format(
                     current=html.escape(current_tariff.name),
                     current_traffic=current_traffic,
-                    current_devices=current_tariff.device_limit,
+                    current_devices=Texts.format_device_limit(current_tariff.device_limit),
                     name=html.escape(new_tariff.name),
                     traffic=traffic,
-                    devices=new_tariff.device_limit,
+                    devices=Texts.format_device_limit(new_tariff.device_limit),
                     days=remaining_days,
                     cost=format_price_kopeks(upgrade_cost),
                     balance=format_balance_kopeks(user_balance),
@@ -4998,10 +5012,10 @@ async def preview_instant_switch(
             ).format(
                 current=html.escape(current_tariff.name),
                 current_traffic=current_traffic,
-                current_devices=current_tariff.device_limit,
+                current_devices=Texts.format_device_limit(current_tariff.device_limit),
                 name=html.escape(new_tariff.name),
                 traffic=traffic,
-                devices=new_tariff.device_limit,
+                devices=Texts.format_device_limit(new_tariff.device_limit),
                 days=remaining_days,
             ),
             reply_markup=get_instant_switch_confirm_keyboard(tariff_id, db_user.language),
@@ -5446,7 +5460,7 @@ async def confirm_instant_switch(
                 ).format(
                     name=html.escape(new_tariff.name),
                     traffic=traffic,
-                    devices=new_tariff.device_limit,
+                    devices=Texts.format_device_limit(new_tariff.device_limit),
                     price=format_price_kopeks(daily_price),
                 ),
                 keyboard=InlineKeyboardMarkup(
@@ -5487,7 +5501,7 @@ async def confirm_instant_switch(
                 ).format(
                     name=html.escape(new_tariff.name),
                     traffic=traffic,
-                    devices=new_tariff.device_limit,
+                    devices=Texts.format_device_limit(new_tariff.device_limit),
                     days=remaining_days,
                     cost_text=cost_text,
                 ),
@@ -5673,7 +5687,7 @@ async def return_to_saved_tariff_cart(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=tariff.device_limit,
+                devices=Texts.format_device_limit(tariff.device_limit),
                 price=format_price_kopeks(daily_price),
                 balance=format_balance_kopeks(user_balance),
                 after=format_balance_kopeks(user_balance - daily_price),
@@ -5709,7 +5723,7 @@ async def return_to_saved_tariff_cart(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=tariff.device_limit,
+                devices=Texts.format_device_limit(tariff.device_limit),
                 period=format_period(period),
                 discount=discount_text,
                 total=format_price_kopeks(total_price),
@@ -5758,7 +5772,7 @@ async def return_to_saved_tariff_cart(
             ).format(
                 name=html.escape(tariff.name),
                 traffic=traffic,
-                devices=tariff.device_limit,
+                devices=Texts.format_device_limit(tariff.device_limit),
                 period=format_period(period),
                 discount=discount_text,
                 total=format_price_kopeks(total_price),

@@ -128,6 +128,16 @@ class TestDevicePrice:
         assert info['reason_code'] == 'devices_unavailable'
 
     @pytest.mark.asyncio
+    async def test_devices_unavailable_when_tariff_includes_unlimited_devices(self, monkeypatch):
+        from app.cabinet.routes.subscription_modules.devices import get_device_price
+
+        async with memory_session(monkeypatch, TABLES) as db:
+            await _seed(db, _user(), _tariff(device_limit=0, device_price_kopeks=5000), _subscription(device_limit=0))
+            info = await get_device_price(devices=1, subscription_id=10, user=await db.get(User, 1), db=db)
+        assert info['available'] is False
+        assert info['reason_code'] == 'devices_unavailable'
+
+    @pytest.mark.asyncio
     async def test_max_devices_reached(self, monkeypatch):
         from app.cabinet.routes.subscription_modules.devices import get_device_price
 

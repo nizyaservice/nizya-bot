@@ -32,7 +32,7 @@
       </div>
       <div class="row">
         <dt>Устройства</dt>
-        <dd>до {{ tariff.device_limit }}</dd>
+        <dd>{% if tariff.device_limit == 0 %}Без лимита{% else %}до {{ tariff.device_limit }}{% endif %}</dd>
       </div>
       {% if period.original_price_kopeks %}
         <div class="row">

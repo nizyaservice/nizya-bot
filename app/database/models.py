@@ -2130,7 +2130,7 @@ class Tariff(Base):
 
     # Параметры тарифа
     traffic_limit_gb = Column(Integer, nullable=False, default=100)  # 0 = безлимит
-    device_limit = Column(Integer, nullable=False, default=1)
+    device_limit = Column(Integer, nullable=False, default=1)  # 0 = unlimited devices
     device_price_kopeks = Column(
         Integer, nullable=True, default=None
     )  # Цена за доп. устройство (None = нельзя докупить)

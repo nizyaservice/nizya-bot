@@ -38,6 +38,7 @@ from app.database.models import Subscription, TransactionType, User
 from app.services.panel_sync import should_create_panel_account
 from app.services.subscription_service import SubscriptionService
 from app.services.user_cart_service import user_cart_service
+from app.utils.subscription_utils import has_unlimited_devices
 
 from ...dependencies import get_cabinet_db, get_current_cabinet_user
 from ...schemas.subscription import DevicePurchaseRequest
@@ -129,7 +130,7 @@ async def purchase_devices_legacy(
         device_price = settings.PRICE_PER_DEVICE
         max_device_limit = settings.MAX_DEVICES_LIMIT if settings.MAX_DEVICES_LIMIT > 0 else None
 
-    if not device_price or device_price <= 0:
+    if has_unlimited_devices(subscription, tariff) or not device_price or device_price <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail='Докупка устройств недоступна',
@@ -261,7 +262,7 @@ async def purchase_devices_legacy(
 
     actual_current = subscription.device_limit or 1
     actual_new = actual_current + request.devices
-    if max_device_limit and actual_new > max_device_limit:
+    if subscription.device_limit == 0 or (max_device_limit and actual_new > max_device_limit):
         # Concurrent purchase already exceeded limit — refund balance
         user_refund = await db.execute(
             select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)
@@ -271,7 +272,11 @@ async def purchase_devices_legacy(
         await db.commit()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f'Максимальное количество устройств: {max_device_limit}. Баланс возвращён.',
+            detail=(
+                'В подписку включены устройства без лимита. Баланс возвращён.'
+                if subscription.device_limit == 0
+                else f'Максимальное количество устройств: {max_device_limit}. Баланс возвращён.'
+            ),
         )
 
     # Add devices (under lock)
@@ -396,7 +401,7 @@ async def purchase_devices(
             device_price = settings.PRICE_PER_DEVICE
             max_device_limit = settings.MAX_DEVICES_LIMIT if settings.MAX_DEVICES_LIMIT > 0 else None
 
-        if not device_price or device_price <= 0:
+        if has_unlimited_devices(subscription, tariff) or not device_price or device_price <= 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail='Докупка устройств недоступна',
@@ -538,7 +543,7 @@ async def purchase_devices(
 
         actual_current = subscription.device_limit or 1
         actual_new = actual_current + request.devices
-        if max_device_limit and actual_new > max_device_limit:
+        if subscription.device_limit == 0 or (max_device_limit and actual_new > max_device_limit):
             # Concurrent purchase already exceeded limit — refund balance
             user_refund = await db.execute(
                 select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)
@@ -548,7 +553,11 @@ async def purchase_devices(
             await db.commit()
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f'Максимальное количество устройств: {max_device_limit}. Баланс возвращён.',
+                detail=(
+                    'В подписку включены устройства без лимита. Баланс возвращён.'
+                    if subscription.device_limit == 0
+                    else f'Максимальное количество устройств: {max_device_limit}. Баланс возвращён.'
+                ),
             )
 
         # Increase device limit (under lock)
@@ -693,7 +702,7 @@ async def save_devices_cart(
         device_price = settings.PRICE_PER_DEVICE
         max_device_limit = settings.MAX_DEVICES_LIMIT if settings.MAX_DEVICES_LIMIT > 0 else None
 
-    if not device_price or device_price <= 0:
+    if has_unlimited_devices(subscription, tariff) or not device_price or device_price <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail='Докупка устройств недоступна',
@@ -805,7 +814,7 @@ async def get_device_price(
         device_price = settings.PRICE_PER_DEVICE
         max_device_limit = settings.MAX_DEVICES_LIMIT if settings.MAX_DEVICES_LIMIT > 0 else None
 
-    if not device_price or device_price <= 0:
+    if has_unlimited_devices(subscription, tariff) or not device_price or device_price <= 0:
         return {
             'available': False,
             'reason': 'Докупка устройств недоступна',

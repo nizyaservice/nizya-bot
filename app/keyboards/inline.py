@@ -21,6 +21,7 @@ from app.utils.pricing_utils import (
 from app.utils.subscription_utils import (
     get_display_subscription_link,
     get_happ_cryptolink_redirect_link,
+    has_unlimited_devices,
 )
 
 
@@ -3626,7 +3627,11 @@ def get_updated_subscription_settings_keyboard(
     # Устройства: для тарифов - только если указана цена за устройство
     if has_tariff:
         tariff_device_price = getattr(tariff, 'device_price_kopeks', None)
-        if tariff_device_price is not None and tariff_device_price > 0:
+        if (
+            not has_unlimited_devices(subscription, tariff)
+            and tariff_device_price is not None
+            and tariff_device_price > 0
+        ):
             keyboard.append(
                 [
                     InlineKeyboardButton(

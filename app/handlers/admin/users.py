@@ -5398,7 +5398,8 @@ async def admin_buy_tariff(callback: types.CallbackQuery, db_user: User, db: Asy
         traffic = '♾️' if tariff.traffic_limit_gb == 0 else f'{tariff.traffic_limit_gb} ГБ'
         prices = tariff.period_prices or {}
         min_price = min(prices.values()) if prices else 0
-        text += f'<b>{html.escape(tariff.name)}</b> — {traffic} / {tariff.device_limit} 📱 от {settings.format_price(min_price)}\n'
+        devices = Texts.format_device_limit(tariff.device_limit)
+        text += f'<b>{html.escape(tariff.name)}</b> — {traffic} / {devices} 📱 от {settings.format_price(min_price)}\n'
 
     keyboard = []
     for tariff in tariffs:
@@ -6047,8 +6048,8 @@ async def confirm_admin_tariff_change(callback: types.CallbackQuery, db_user: Us
 
         subscription.tariff_id = tariff.id
 
-        new_base = tariff.device_limit or 1
-        new_total = new_base + extra_devices
+        new_base = tariff.device_limit if tariff.device_limit is not None else 1
+        new_total = new_base + extra_devices if new_base else 0
         effective_max = tariff.max_device_limit or (
             settings.MAX_DEVICES_LIMIT if settings.MAX_DEVICES_LIMIT > 0 else None
         )

@@ -863,6 +863,7 @@ async def process_tariff_traffic(
         f'Название: <b>{data["tariff_name"]}</b>\n'
         f'Трафик: <b>{traffic_display}</b>\n\n'
         'Шаг 3/6: Введите лимит устройств\n\n'
+        'Введите <code>0</code> для безлимита.\n'
         'Пример: <i>1</i>, <i>3</i>, <i>5</i>',
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[[InlineKeyboardButton(text=texts.CANCEL, callback_data='admin_tariffs')]]
@@ -884,10 +885,10 @@ async def process_tariff_devices(
 
     try:
         devices = int(message.text.strip())
-        if devices < 1:
+        if devices < 0:
             raise ValueError
     except ValueError:
-        await message.answer('Введите корректное число (1 или больше)')
+        await message.answer('Введите целое число от 0. Для безлимита введите 0.')
         return
 
     data = await state.get_data()
@@ -900,7 +901,7 @@ async def process_tariff_devices(
         '📦 <b>Создание тарифа</b>\n\n'
         f'Название: <b>{data["tariff_name"]}</b>\n'
         f'Трафик: <b>{traffic_display}</b>\n'
-        f'Устройств: <b>{devices}</b>\n\n'
+        f'Устройств: <b>{Texts.format_device_limit(devices)}</b>\n\n'
         'Шаг 4/6: Введите уровень тарифа (1-10)\n\n'
         'Уровень используется для визуального отображения\n'
         '1 - базовый, 10 - максимальный\n'
@@ -941,7 +942,7 @@ async def process_tariff_tier(
         '📦 <b>Создание тарифа</b>\n\n'
         f'Название: <b>{data["tariff_name"]}</b>\n'
         f'Трафик: <b>{traffic_display}</b>\n'
-        f'Устройств: <b>{data["tariff_devices"]}</b>\n'
+        f'Устройств: <b>{Texts.format_device_limit(data["tariff_devices"])}</b>\n'
         f'Уровень: <b>{tier}</b>\n\n'
         'Шаг 5/6: Выберите тип тарифа',
         reply_markup=InlineKeyboardMarkup(
@@ -976,7 +977,7 @@ async def select_tariff_type_periodic(
         '📦 <b>Создание тарифа</b>\n\n'
         f'Название: <b>{data["tariff_name"]}</b>\n'
         f'Трафик: <b>{traffic_display}</b>\n'
-        f'Устройств: <b>{data["tariff_devices"]}</b>\n'
+        f'Устройств: <b>{Texts.format_device_limit(data["tariff_devices"])}</b>\n'
         f'Уровень: <b>{data["tariff_tier"]}</b>\n'
         f'Тип: <b>📅 Периодный</b>\n\n'
         'Шаг 6/6: Введите цены на периоды\n\n'
@@ -1014,7 +1015,7 @@ async def select_tariff_type_daily(
         '📦 <b>Создание суточного тарифа</b>\n\n'
         f'Название: <b>{data["tariff_name"]}</b>\n'
         f'Трафик: <b>{traffic_display}</b>\n'
-        f'Устройств: <b>{data["tariff_devices"]}</b>\n'
+        f'Устройств: <b>{Texts.format_device_limit(data["tariff_devices"])}</b>\n'
         f'Уровень: <b>{data["tariff_tier"]}</b>\n'
         f'Тип: <b>🔄 Суточный</b>\n\n'
         'Шаг 6/6: Введите суточную цену в рублях\n\n'
@@ -1307,8 +1308,8 @@ async def start_edit_tariff_devices(
 
     await callback.message.edit_text(
         f'📱 <b>Редактирование устройств</b>\n\n'
-        f'Текущий лимит: <b>{tariff.device_limit}</b>\n\n'
-        'Введите новый лимит устройств:',
+        f'Текущий лимит: <b>{Texts.format_device_limit(tariff.device_limit)}</b>\n\n'
+        'Введите новый лимит устройств (0 = безлимит):',
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[[InlineKeyboardButton(text=texts.CANCEL, callback_data=f'admin_tariff_view:{tariff_id}')]]
         ),
@@ -1337,10 +1338,10 @@ async def process_edit_tariff_devices(
 
     try:
         devices = int(message.text.strip())
-        if devices < 1:
+        if devices < 0:
             raise ValueError
     except ValueError:
-        await message.answer('Введите корректное число (1 или больше)')
+        await message.answer('Введите целое число от 0. Для безлимита введите 0.')
         return
 
     tariff = await update_tariff(db, tariff, device_limit=devices)
@@ -1722,7 +1723,7 @@ async def start_edit_tariff_max_devices(
     await callback.message.edit_text(
         f'📱🔒 <b>Редактирование макс. устройств</b>\n\n'
         f'Текущее значение: <b>{current_max}</b>\n'
-        f'Базовое кол-во устройств: <b>{tariff.device_limit}</b>\n\n'
+        f'Базовое кол-во устройств: <b>{Texts.format_device_limit(tariff.device_limit)}</b>\n\n'
         'Введите максимальное количество устройств, которое пользователь может докупить.\n\n'
         '• <code>0</code> или <code>-</code> — без ограничений\n'
         '• Например: <code>5</code> = максимум 5 устройств на тарифе',

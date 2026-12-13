@@ -343,6 +343,8 @@ async def add_subscription_devices_endpoint(
 ) -> SubscriptionResponse:
     subscription = await _get_subscription(db, subscription_id)
     subscription = await add_subscription_devices(db, subscription, payload.devices)
+    if subscription.device_limit == 0:
+        raise HTTPException(status_code=400, detail='В подписку включены устройства без лимита')
 
     # Реактивируем подписку если она была DISABLED/EXPIRED (например, после LIMITED/EXPIRED в RemnaWave)
     await reactivate_subscription(db, subscription)

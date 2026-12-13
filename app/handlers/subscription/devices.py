@@ -52,6 +52,7 @@ from app.utils.pricing_utils import (
 )
 from app.utils.subscription_utils import (
     get_display_subscription_link,
+    has_unlimited_devices,
 )
 
 from .common import (
@@ -231,7 +232,7 @@ async def handle_change_devices(
     # Для тарифов - проверяем разрешено ли изменение устройств
     tariff_device_price = getattr(tariff, 'device_price_kopeks', None) if tariff else None
     if tariff:
-        if tariff_device_price is None or tariff_device_price <= 0:
+        if has_unlimited_devices(subscription, tariff) or tariff_device_price is None or tariff_device_price <= 0:
             await callback.answer(
                 texts.t('TARIFF_DEVICES_DISABLED', '⚠️ Изменение устройств недоступно для вашего тарифа'),
                 show_alert=True,
@@ -324,7 +325,7 @@ async def confirm_change_devices(
     # Для тарифов - проверяем разрешено ли изменение устройств
     tariff_device_price = getattr(tariff, 'device_price_kopeks', None) if tariff else None
     if tariff:
-        if tariff_device_price is None or tariff_device_price <= 0:
+        if has_unlimited_devices(subscription, tariff) or tariff_device_price is None or tariff_device_price <= 0:
             await callback.answer(
                 texts.t('TARIFF_DEVICES_DISABLED', '⚠️ Изменение устройств недоступно для вашего тарифа'),
                 show_alert=True,
@@ -594,7 +595,7 @@ async def execute_change_devices(
     # Для тарифов - проверяем разрешено ли изменение устройств
     if tariff:
         tariff_device_price = getattr(tariff, 'device_price_kopeks', None)
-        if tariff_device_price is None or tariff_device_price <= 0:
+        if has_unlimited_devices(subscription, tariff) or tariff_device_price is None or tariff_device_price <= 0:
             await callback.answer(
                 texts.t('TARIFF_DEVICES_DISABLED', '⚠️ Изменение устройств недоступно для вашего тарифа'),
                 show_alert=True,
@@ -688,6 +689,13 @@ async def execute_change_devices(
         )
         subscription = relock_result.scalar_one()
 
+        if subscription.device_limit == 0 and price == 0:
+            await callback.answer(
+                texts.t('TARIFF_DEVICES_DISABLED', '⚠️ Изменение устройств недоступно для вашего тарифа'),
+                show_alert=True,
+            )
+            return
+
         # Re-validate: prevent double-charge and max-limit violation
         if new_devices_count > current_devices:
             tariff_max_recheck = getattr(tariff, 'max_device_limit', None) if tariff else None
@@ -711,7 +719,7 @@ async def execute_change_devices(
                 )
                 return
             # Check if concurrent request already applied the same change
-            if price > 0 and subscription.device_limit >= new_devices_count:
+            if price > 0 and (subscription.device_limit == 0 or subscription.device_limit >= new_devices_count):
                 user_refund = await db.execute(
                     select(User)
                     .where(User.id == db_user.id)
@@ -1785,7 +1793,7 @@ async def confirm_add_devices(callback: types.CallbackQuery, db_user: User, db: 
     # Для тарифов - проверяем разрешено ли добавление устройств
     tariff_device_price = getattr(tariff, 'device_price_kopeks', None) if tariff else None
     if tariff:
-        if tariff_device_price is None or tariff_device_price <= 0:
+        if has_unlimited_devices(subscription, tariff) or tariff_device_price is None or tariff_device_price <= 0:
             await callback.answer(
                 texts.t('TARIFF_DEVICES_DISABLED', '⚠️ Добавление устройств недоступно для вашего тарифа'),
                 show_alert=True,
@@ -1962,7 +1970,7 @@ async def confirm_add_devices(callback: types.CallbackQuery, db_user: User, db: 
         actual_new = actual_current + devices_count
         tariff_max_recheck = getattr(tariff, 'max_device_limit', None) if tariff else None
         max_devices = tariff_max_recheck or (settings.MAX_DEVICES_LIMIT if settings.MAX_DEVICES_LIMIT > 0 else None)
-        if max_devices and actual_new > max_devices:
+        if subscription.device_limit == 0 or (max_devices and actual_new > max_devices):
             # Concurrent purchase exceeded limit — refund
             user_refund = await db.execute(
                 select(User).where(User.id == db_user.id).with_for_update().execution_options(populate_existing=True)
@@ -1970,8 +1978,13 @@ async def confirm_add_devices(callback: types.CallbackQuery, db_user: User, db: 
             refund_user = user_refund.scalar_one()
             refund_user.balance_kopeks += price
             await db.commit()
+            message = (
+                '⚠️ В подписку включены устройства без лимита. Баланс возвращён.'
+                if subscription.device_limit == 0
+                else f'⚠️ Лимит устройств ({max_devices}) превышен. Баланс возвращён.'
+            )
             await callback.answer(
-                f'⚠️ Лимит устройств ({max_devices}) превышен. Баланс возвращён.',
+                message,
                 show_alert=True,
             )
             return
