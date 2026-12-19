@@ -22,8 +22,8 @@ from app.config import settings
 from app.database.crud.user import verify_and_apply_email_change
 
 
-def _user() -> SimpleNamespace:
-    return SimpleNamespace(id=1, email='owner@example.com', email_verified=True)
+def _user(telegram_id: int | None = None) -> SimpleNamespace:
+    return SimpleNamespace(id=1, telegram_id=telegram_id, email='owner@example.com', email_verified=True)
 
 
 def _db() -> AsyncMock:
@@ -31,6 +31,32 @@ def _db() -> AsyncMock:
     db.commit = AsyncMock(return_value=None)
     db.refresh = AsyncMock(return_value=None)
     return db
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('verify', [False, True])
+async def test_telegram_user_cannot_change_email(verify: bool) -> None:
+    db = _db()
+    with ExitStack() as stack:
+        stack.enter_context(patch('app.cabinet.routes.auth.get_client_ip', return_value='1.2.3.4'))
+        stack.enter_context(
+            patch('app.cabinet.routes.auth.RateLimitCache.is_ip_rate_limited', AsyncMock(return_value=False))
+        )
+        with pytest.raises(HTTPException) as exc:
+            if verify:
+                await verify_email_change(
+                    request=EmailChangeVerifyRequest(code='123456'), raw_request=MagicMock(), user=_user(111), db=db
+                )
+            else:
+                await request_email_change(
+                    request=EmailChangeRequest(new_email='new@example.com'),
+                    raw_request=MagicMock(),
+                    user=_user(111),
+                    db=db,
+                )
+    assert exc.value.status_code == status.HTTP_409_CONFLICT
+    assert 'поддержку' in exc.value.detail
+    db.commit.assert_not_awaited()
 
 
 @pytest.mark.asyncio

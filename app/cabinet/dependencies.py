@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cabinet.auth.registration_access import evaluate_public_registration
 from app.config import settings
+from app.database.auth_methods import OAUTH_PROVIDER_COLUMNS
 from app.database.crud.user import get_user_by_id
 from app.database.database import AsyncSessionLocal
 from app.database.models import User, UserStatus
@@ -23,7 +24,7 @@ from app.services.registration_access_service import (
 from app.services.user_action_log_service import mark_user_seen, schedule_cabinet_action_log
 from app.services.user_revival_service import NotDeletedError, revive_deleted_user
 
-from .auth.jwt_handler import get_token_payload
+from .auth.jwt_handler import get_token_payload, token_matches_user_version
 from .auth.telegram_auth import validate_telegram_init_data
 from .ip_utils import get_client_ip
 
@@ -40,6 +41,30 @@ async def get_cabinet_db() -> AsyncSession:
             yield session
         finally:
             await session.close()
+
+
+async def lock_cabinet_identity(db: AsyncSession, user: User) -> None:
+    """Re-read login fields under the same row lock as administrative unlinking."""
+    version = getattr(user, 'cabinet_auth_version', 0) or 0
+    await db.refresh(
+        user,
+        [
+            'telegram_id',
+            'status',
+            'email',
+            'email_verified',
+            'email_verification_source',
+            'password_hash',
+            'email_change_new',
+            'email_change_code',
+            'email_change_expires',
+            'cabinet_auth_version',
+            *OAUTH_PROVIDER_COLUMNS.values(),
+        ],
+        with_for_update=True,
+    )
+    if not token_matches_user_version({'auth_version': version}, user):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Session revoked')
 
 
 async def get_current_cabinet_user(
@@ -99,6 +124,8 @@ async def get_current_cabinet_user(
             status_code=status.HTTP_404_NOT_FOUND,
             detail='User not found',
         )
+    if not token_matches_user_version(payload, user):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Session revoked')
 
     # Validate Telegram initData first — we need its outcome both for the
     # cross-account guard (existing) and for the DELETED auto-revival
@@ -322,7 +349,7 @@ async def get_optional_cabinet_user(
 
     user = await get_user_by_id(db, user_id)
 
-    if not user or user.status != 'active':
+    if not user or user.status != 'active' or not token_matches_user_version(payload, user):
         return None
 
     # Cross-validate Telegram identity (same as get_current_cabinet_user)

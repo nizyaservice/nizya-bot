@@ -20,6 +20,7 @@ from app.database.crud.user import clear_user_oauth_provider_id
 def _user(**overrides) -> SimpleNamespace:
     base = dict(
         id=7,
+        telegram_id=None,
         google_id='g-1',
         yandex_id=None,
         discord_id=None,
@@ -83,3 +84,14 @@ async def test_unlinking_another_provider_leaves_the_email_alone():
 
     assert user.yandex_id is None and user.google_id == 'g-1'
     assert user.email == 'person@gmail.com'
+
+
+@pytest.mark.asyncio
+async def test_unlinking_provider_does_not_release_telegram_email():
+    user = _user(telegram_id=1001)
+
+    await clear_user_oauth_provider_id(AsyncMock(), user, 'google')
+
+    assert user.google_id is None
+    assert user.email == 'person@gmail.com'
+    assert user.email_verified is True

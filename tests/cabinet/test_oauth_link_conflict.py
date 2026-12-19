@@ -77,8 +77,8 @@ async def _run(
 @pytest.mark.asyncio
 async def test_identity_on_another_account_offers_merge_instead_of_dead_end() -> None:
     """Соцсеть на аккаунте #2 -> токен слияния #1 <- #2; сама привязка не делается."""
-    user = SimpleNamespace(id=1, google_id=None)
-    other_account = SimpleNamespace(id=2, google_id='G2')
+    user = SimpleNamespace(id=1, google_id=None, telegram_id=111, email=None)
+    other_account = SimpleNamespace(id=2, google_id='G2', telegram_id=None, email=None)
 
     result, set_id, db, create_token = await _run(
         user, provider_id='G2', existing_owner=other_account, expect_error=False
@@ -94,6 +94,19 @@ async def test_identity_on_another_account_offers_merge_instead_of_dead_end() ->
         provider_id='G2',
     )
     set_id.assert_not_awaited()  # переносит только подтверждённое слияние
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_oauth_cannot_merge_two_telegram_accounts() -> None:
+    user = SimpleNamespace(id=1, google_id=None, telegram_id=111)
+    other_account = SimpleNamespace(id=2, google_id='G2', telegram_id=222)
+
+    err, set_id, db, create_token = await _run(user, provider_id='G2', existing_owner=other_account)
+
+    assert err.status_code == status.HTTP_409_CONFLICT
+    create_token.assert_not_awaited()
+    set_id.assert_not_awaited()
     db.commit.assert_not_awaited()
 
 

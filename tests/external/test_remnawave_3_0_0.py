@@ -263,6 +263,17 @@ async def test_update_user_body_is_keyed_on_id_not_uuid():
     assert body['telegramId'] == 555
 
 
+async def test_update_user_clears_email_only_when_explicitly_requested():
+    api = _api()
+    api._make_request = AsyncMock(return_value={'response': _user_payload()})
+
+    await api.update_user(42, clear_email=True)
+    assert api._make_request.call_args.args[2] == {'id': 42, 'email': None}
+
+    await api.update_user(42, email=None)
+    assert 'email' not in api._make_request.call_args.args[2]
+
+
 async def test_update_user_coerces_digit_string_id_to_number():
     api = _api()
     api._make_request = AsyncMock(return_value={'response': _user_payload()})

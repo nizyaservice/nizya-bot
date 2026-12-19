@@ -23,7 +23,7 @@ from sqlalchemy.orm import selectinload
 from starlette.websockets import WebSocketState
 
 from app.bot_factory import create_bot
-from app.cabinet.auth.jwt_handler import get_token_payload
+from app.cabinet.auth.jwt_handler import get_token_payload, token_matches_user_version
 from app.cabinet.auth.registration_access import evaluate_public_registration
 from app.cabinet.auth.telegram_auth import validate_telegram_init_data
 from app.cabinet.routes.media import (
@@ -350,6 +350,17 @@ class SupportWsManager:
         async with self._lock:
             self._sessions.discard(session)
 
+    async def disconnect_user(self, user_id: int) -> None:
+        """Close support connections authenticated before credentials were revoked."""
+        async with self._lock:
+            sessions = {session for session in self._sessions if session.context.user_id == user_id}
+            self._sessions.difference_update(sessions)
+        for session in sessions:
+            try:
+                await session.websocket.close(code=1008, reason='Session revoked')
+            except Exception as error:
+                logger.debug('Support WS already closed', user_id=user_id, error=str(error))
+
     async def broadcast_ticket_event(self, db: AsyncSession, ticket: Ticket, event: dict[str, Any]) -> None:
         async with self._lock:
             sessions = list(self._sessions)
@@ -498,6 +509,8 @@ async def _authenticate_ws(
     user = await get_user_by_id(db, user_id)
     if not user:
         return None, _shared_error('AUTH_REQUIRED', 'User was not found', resource_type='auth')
+    if not token_matches_user_version(payload, user):
+        return None, _shared_error('AUTH_EXPIRED', 'Session revoked', resource_type='auth')
 
     init_data_raw = websocket.headers.get('x-telegram-init-data')
     init_data_matches_user = False

@@ -668,6 +668,9 @@ def get_more_menu_keyboard(
         buttons.append([InlineKeyboardButton(text=texts.MENU_LANGUAGE, callback_data='menu_language')])
 
     buttons.append([InlineKeyboardButton(text=texts.t('MENU_INFO', '📋 Правила и условия'), callback_data='menu_info')])
+    buttons.append(
+        [InlineKeyboardButton(text=texts.t('MENU_LINK_EMAIL', 'Привязать почту'), callback_data='menu_link_email')]
+    )
 
     # Конкурсы и кнопка активации в макет не входят, но выключать их молча
     # нельзя: это настраиваемые функции, и при включении им нужен вход.

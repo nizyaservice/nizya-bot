@@ -30,10 +30,12 @@ from app.database.crud.user import (
 )
 from app.database.models import User
 from app.services.account_merge_service import (
+    TelegramAccountMergeBlocked,
     compute_auth_methods,
     execute_merge,
     flush_remnawave_deletions,
     get_merge_preview,
+    get_telegram_merge_conflict,
 )
 from app.utils.cache import RateLimitCache, TokenReplayCache
 
@@ -55,7 +57,7 @@ from ..auth.telegram_auth import (
     validate_telegram_login_widget,
     validate_telegram_oidc_token,
 )
-from ..dependencies import get_cabinet_db, get_current_cabinet_user
+from ..dependencies import get_cabinet_db, get_current_cabinet_user, lock_cabinet_identity
 from ..ip_utils import get_client_ip
 from ..schemas.auth import UserResponse
 from .auth import _create_auth_response, _store_refresh_token, _user_to_response
@@ -81,6 +83,7 @@ class OAuthStateData(TypedDict):
     provider: str  # Always present
     linking: NotRequired[str]  # 'true' if account linking flow
     user_id: NotRequired[str]  # ID of user who initiated linking
+    auth_version: NotRequired[str]
     code_verifier: NotRequired[str]  # PKCE code verifier (VK)
 
 
@@ -280,6 +283,10 @@ async def _exchange_and_link_oauth(
             detail='Failed to fetch user information from provider',
         ) from exc
 
+    await lock_cabinet_identity(db, user)
+    if state_data.get('auth_version', '0') != str(getattr(user, 'cabinet_auth_version', 0) or 0):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Session revoked')
+
     # Check if provider_id is already linked to THIS user
     column = OAUTH_PROVIDER_COLUMNS[provider]
     current_value = getattr(user, column, None)
@@ -307,6 +314,9 @@ async def _exchange_and_link_oauth(
     # Check if provider_id is linked to ANOTHER account.
     existing_user = await get_user_by_oauth_provider(db, provider, user_info.provider_id)
     if existing_user and existing_user.id != user.id:
+        conflict = get_telegram_merge_conflict(user, existing_user, provider)
+        if conflict:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=conflict)
         # Соцсеть уже держит другой аккаунт — обычно пустой, заведённый входом
         # «через Google» на сайте. Отказ 409 был тупиком (#3263): отвязать соцсеть
         # от того аккаунта нельзя — она там единственный способ входа, а удалить
@@ -440,6 +450,7 @@ async def link_provider_init(
     extra_data: dict[str, str] = {
         'linking': 'true',
         'user_id': str(user.id),
+        'auth_version': str(getattr(user, 'cabinet_auth_version', 0) or 0),
         'oauth_redirect_uri': redirect_uri,
     }
     if auth_extra:
@@ -510,6 +521,7 @@ async def unlink_provider(
     db: AsyncSession = Depends(get_cabinet_db),
 ) -> UnlinkResponse:
     """Unlink an OAuth provider from the current account."""
+    await lock_cabinet_identity(db, user)
     column = OAUTH_PROVIDER_COLUMNS[provider]
     if not getattr(user, column, None):
         raise HTTPException(
@@ -657,6 +669,14 @@ async def link_telegram(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail='Provide init_data (Mini App), id_token (OIDC), or Login Widget fields (id, auth_date, hash)',
+        )
+
+    # Recheck under lock: a concurrent link or administrative unlink may have
+    # changed the account since its Telegram credentials were validated.
+    await lock_cabinet_identity(db, user)
+    if user.telegram_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail='Telegram is already linked to your account'
         )
 
     # 3. Check if telegram_id is linked to ANOTHER user
@@ -874,7 +894,9 @@ async def get_merge_preview_endpoint(
         )
 
     try:
-        preview = await get_merge_preview(db, primary_user_id, secondary_user_id)
+        preview = await get_merge_preview(db, primary_user_id, secondary_user_id, provider=token_data.get('provider'))
+    except TelegramAccountMergeBlocked as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
         logger.error('Merge preview failed', error=str(exc))
         raise HTTPException(
@@ -965,8 +987,12 @@ async def execute_merge_endpoint(
             provider=provider,
             provider_id=provider_id,
             deferred_remnawave_deletions=deferred_deletions,
+            expected_primary_auth_version=getattr(user, 'cabinet_auth_version', 0) or 0,
         )
         await db.commit()
+    except TelegramAccountMergeBlocked as exc:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except GraceAccessDeletionBlocked as exc:
         await db.rollback()
         await restore_merge_token(merge_token, consumed)

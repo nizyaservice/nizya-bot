@@ -84,8 +84,8 @@ async def test_does_not_overwrite_existing_email() -> None:
 
 @pytest.mark.asyncio
 async def test_skips_backfill_when_email_owned_by_another_account_but_still_links() -> None:
-    user = SimpleNamespace(id=1, google_id=None, email=None, email_verified=False)
-    other = SimpleNamespace(id=2)
+    user = SimpleNamespace(id=1, google_id=None, email=None, email_verified=False, telegram_id=None)
+    other = SimpleNamespace(id=2, telegram_id=None, email=None)
 
     result, set_id, db = await _run_link(user, email='taken@gmail.com', email_verified=True, email_owner=other)
 

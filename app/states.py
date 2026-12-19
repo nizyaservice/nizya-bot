@@ -53,6 +53,12 @@ class PromoCodeStates(StatesGroup):
     waiting_for_referral_code = State()
 
 
+class EmailLinkStates(StatesGroup):
+    waiting_for_email = State()
+    waiting_for_code = State()
+    choosing_subscription = State()
+
+
 class AdminStates(StatesGroup):
     waiting_for_user_search = State()
     waiting_for_bulk_ban_list = State()

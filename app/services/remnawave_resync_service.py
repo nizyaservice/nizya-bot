@@ -14,6 +14,31 @@ from app.services.subscription_service import SubscriptionService
 logger = structlog.get_logger(__name__)
 
 
+async def clear_unlinked_email_from_panel(panel_ids: set[int], telegram_id: int, old_email: str) -> None:
+    """Remove the detached email from the user's existing panel identities, if still present."""
+    from app.services.panel_sync import patch_panel_account
+    from app.services.remnawave_service import RemnaWaveService
+
+    try:
+        service = RemnaWaveService()
+        if not service.is_configured:
+            return
+        async with service.get_api_client() as api:
+            for panel_id in sorted(panel_ids):
+                try:
+                    panel_user = await api.get_user_by_id(panel_id)
+                    if (
+                        panel_user
+                        and panel_user.telegram_id in (None, telegram_id)
+                        and ((panel_user.email or '').strip().lower() == old_email.strip().lower())
+                    ):
+                        await patch_panel_account(api, user_id=panel_id, clear_email=True)
+                except Exception as error:
+                    logger.warning('Failed to clear unlinked panel email', panel_user_id=panel_id, error=str(error))
+    except Exception as error:
+        logger.warning('Failed to clear unlinked email in panel', telegram_id=telegram_id, error=str(error))
+
+
 async def resync_user_subscriptions_with_panel(
     db: AsyncSession,
     user: User,

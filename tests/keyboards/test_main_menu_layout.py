@@ -180,8 +180,15 @@ def test_more_menu_has_the_requested_entries() -> None:
         ['url'],  # канал — внешняя ссылка
         ['menu_language'],
         ['menu_info'],
+        ['menu_link_email'],
         ['back_to_menu'],
     ]
+    assert (
+        next(
+            button for row in keyboard.inline_keyboard for button in row if button.callback_data == 'menu_link_email'
+        ).text
+        == 'Привязать почту'
+    )
 
 
 def test_channel_button_carries_the_configured_url() -> None:

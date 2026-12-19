@@ -44,7 +44,7 @@ from app.keyboards.admin import (
 from app.localization.texts import Texts, get_texts
 from app.services.remnawave_service import RemnaWaveService
 from app.services.subscription_service import SubscriptionService
-from app.services.user_service import UserService
+from app.services.user_service import UserService, get_email_unlink_fingerprint
 from app.states import AdminStates
 from app.utils.bonus_points import format_bonus_points_with_value, points_to_kopeks
 from app.utils.decorators import admin_required, error_handler
@@ -1302,6 +1302,11 @@ async def show_user_management(callback: types.CallbackQuery, db_user: User, db:
         )
     ]
 
+    if user.email:
+        sections.append(
+            texts.t('ADMIN_USER_EMAIL_LINE', '✉️ <b>Почта:</b> {email}').format(email=html.escape(user.email))
+        )
+
     # Баллы показываем всегда: оператор должен видеть текущее значение до того,
     # как нажмёт «🎁 Баллы». Отдельной строкой, а не внутри шаблона профиля, —
     # иначе пришлось бы править существующий ключ во всех локалях и оба слоя.
@@ -1404,7 +1409,9 @@ async def show_user_management(callback: types.CallbackQuery, db_user: User, db:
         back_callback = 'admin_users_potential_customers_filter'
 
     # Базовая клавиатура профиля
-    kb = get_user_management_keyboard(user.id, user.status, db_user.language, back_callback)
+    kb = get_user_management_keyboard(
+        user.id, user.status, db_user.language, back_callback, can_unlink_email=bool(user.telegram_id and user.email)
+    )
     # Если пришли из тикета — добавим в начало кнопку возврата к тикету
     try:
         if origin_ticket_id:
@@ -2546,6 +2553,55 @@ async def process_balance_edit(message: types.Message, db_user: User, state: FSM
         return
 
     await state.clear()
+
+
+@admin_required
+@error_handler
+async def confirm_user_email_unlink(callback: types.CallbackQuery, db_user: User, db: AsyncSession):
+    user_id = int(callback.data.split('_')[-1])
+    user = await get_user_by_id(db, user_id)
+    texts = get_texts(db_user.language)
+    if not user or not user.telegram_id or not user.email:
+        await callback.answer(
+            texts.t('ADMIN_USER_EMAIL_UNLINK_UNAVAILABLE', 'Почта не привязана или карточка устарела.'), show_alert=True
+        )
+        return
+
+    fingerprint = get_email_unlink_fingerprint(user)
+    await callback.message.edit_text(
+        texts.t(
+            'ADMIN_USER_EMAIL_UNLINK_CONFIRM',
+            'Отвязать почту <b>{email}</b> от Telegram-аккаунта <code>{telegram_id}</code>?\n\n'
+            'Вход по этой почте и текущие сессии кабинета будут отозваны. Подписки и баланс останутся у текущего пользователя.',
+        ).format(email=html.escape(user.email), telegram_id=user.telegram_id),
+        reply_markup=get_confirmation_keyboard(
+            f'admin_user_email_unlink_confirm_{user_id}_{fingerprint}', f'admin_user_manage_{user_id}', db_user.language
+        ),
+    )
+    await callback.answer()
+
+
+@admin_required
+@error_handler
+async def unlink_user_email(callback: types.CallbackQuery, db_user: User, db: AsyncSession):
+    parts = callback.data.split('_')
+    user_id, fingerprint = int(parts[-2]), parts[-1]
+    texts = get_texts(db_user.language)
+    success = await UserService().unlink_user_email(db, user_id, db_user.id, fingerprint)
+    message = (
+        texts.t('ADMIN_USER_EMAIL_UNLINK_SUCCESS', '✅ Почта отвязана от Telegram-аккаунта.')
+        if success
+        else texts.t('ADMIN_USER_EMAIL_UNLINK_UNAVAILABLE', 'Почта не привязана или карточка устарела.')
+    )
+    await callback.message.edit_text(
+        message,
+        reply_markup=types.InlineKeyboardMarkup(
+            inline_keyboard=[
+                [types.InlineKeyboardButton(text=texts.BACK, callback_data=f'admin_user_manage_{user_id}')]
+            ]
+        ),
+    )
+    await callback.answer()
 
 
 @admin_required
@@ -6397,6 +6453,9 @@ def register_handlers(dp: Dispatcher):
     dp.callback_query.register(show_user_transactions, F.data.startswith('admin_user_transactions_'))
 
     dp.callback_query.register(show_user_statistics, F.data.startswith('admin_user_statistics_'))
+
+    dp.callback_query.register(unlink_user_email, F.data.startswith('admin_user_email_unlink_confirm_'))
+    dp.callback_query.register(confirm_user_email_unlink, F.data.startswith('admin_user_email_unlink_'))
 
     dp.callback_query.register(block_user, F.data.startswith('admin_user_block_confirm_'))
 

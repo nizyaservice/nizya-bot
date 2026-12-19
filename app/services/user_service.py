@@ -1,3 +1,5 @@
+import asyncio
+import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -15,6 +17,7 @@ from app.database.crud.transaction import get_user_transactions_count
 from app.database.crud.user import (
     add_user_balance,
     change_user_bonus_points,
+    clear_user_email,
     get_inactive_users,
     get_referrals,
     get_user_by_id,
@@ -22,6 +25,7 @@ from app.database.crud.user import (
     get_users_list,
     get_users_spending_stats,
     get_users_statistics,
+    lock_user_for_update,
     subtract_user_balance,
     update_user,
 )
@@ -29,6 +33,7 @@ from app.database.models import (
     AdvertisingCampaign,
     AdvertisingCampaignRegistration,
     BroadcastHistory,
+    CabinetRefreshToken,
     CloudPaymentsPayment,
     CryptoBotPayment,
     FreekassaPayment,
@@ -65,6 +70,12 @@ from app.utils.bonus_points import format_bonus_points_with_value
 logger = structlog.get_logger(__name__)
 
 
+def get_email_unlink_fingerprint(user: User) -> str:
+    """Bind an admin confirmation to the email and session version displayed to them."""
+    identity = f'{user.id}:{user.cabinet_auth_version or 0}:{user.email}'
+    return hashlib.sha256(identity.encode()).hexdigest()[:16]
+
+
 @dataclass
 class DeleteUserResult:
     """Результат удаления пользователя."""
@@ -77,6 +88,63 @@ class DeleteUserResult:
 
 
 class UserService:
+    async def unlink_user_email(self, db: AsyncSession, user_id: int, admin_id: int, expected_fingerprint: str) -> bool:
+        """Release the email of a Telegram user and revoke their cabinet credentials."""
+        user = await get_user_by_id(db, user_id)
+        if not user:
+            return False
+        user = await lock_user_for_update(db, user)
+        if not user.telegram_id or not user.email or get_email_unlink_fingerprint(user) != expected_fingerprint:
+            return False
+
+        old_email = user.email
+        telegram_id = user.telegram_id
+        panel_ids = {subscription.remnawave_id for subscription in user.subscriptions if subscription.remnawave_id}
+        if user.remnawave_id:
+            panel_ids.add(user.remnawave_id)
+
+        from app.database.crud.rbac import AuditLogCRUD
+
+        try:
+            clear_user_email(user)
+            user.cabinet_auth_version = (user.cabinet_auth_version or 0) + 1
+            await db.execute(
+                update(CabinetRefreshToken)
+                .where(CabinetRefreshToken.user_id == user_id, CabinetRefreshToken.revoked_at.is_(None))
+                .values(revoked_at=datetime.now(UTC))
+            )
+            await AuditLogCRUD.create(
+                db, user_id=admin_id, action='user_email_unlinked', resource_type='user', resource_id=str(user_id)
+            )
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+        logger.info('Admin unlinked user email', user_id=user_id, admin_id=admin_id)
+
+        # These are cleanup steps after the database transaction has succeeded.
+        from app.cabinet.auth.login_otp import clear_login_code
+        from app.cabinet.auth.merge_service import clear_email_merge_otp
+        from app.cabinet.routes.support_ws import support_ws_manager
+        from app.cabinet.ws_manager import cabinet_ws_manager
+
+        results = await asyncio.gather(
+            clear_login_code(old_email),
+            clear_email_merge_otp(user_id),
+            cabinet_ws_manager.disconnect_user(user_id),
+            support_ws_manager.disconnect_user(user_id),
+            return_exceptions=True,
+        )
+        for error in results:
+            if isinstance(error, Exception):
+                logger.warning('Email unlink cleanup failed', user_id=user_id, error=str(error))
+
+        if panel_ids:
+            from app.services.remnawave_resync_service import clear_unlinked_email_from_panel
+
+            await clear_unlinked_email_from_panel(panel_ids, telegram_id, old_email)
+        return True
+
     async def send_topup_success_to_user(
         self,
         bot: Bot,

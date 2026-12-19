@@ -39,6 +39,7 @@ from app.database.crud.user import (
 )
 from app.database.models import CabinetRefreshToken, User, UserStatus
 from app.services import legal_consent_service
+from app.services.account_merge_service import EMAIL_LINKED_TO_TELEGRAM, TELEGRAM_EMAIL_CHANGE_REQUIRES_SUPPORT
 from app.services.campaign_service import AdvertisingCampaignService
 from app.services.disposable_email_service import disposable_email_service
 from app.services.panel_sync import (
@@ -86,7 +87,7 @@ from ..auth.email_verification import (
     get_verification_expires_at,
     is_token_expired,
 )
-from ..auth.jwt_handler import get_refresh_token_expires_at
+from ..auth.jwt_handler import get_refresh_token_expires_at, token_matches_user_version
 from ..auth.login_otp import (
     LOGIN_OTP_RESEND_AFTER_SECONDS,
     LOGIN_OTP_TTL_SECONDS,
@@ -102,7 +103,7 @@ from ..auth.merge_service import (
     get_email_merge_otp,
     store_email_merge_otp,
 )
-from ..dependencies import get_cabinet_db, get_current_cabinet_user
+from ..dependencies import get_cabinet_db, get_current_cabinet_user, lock_cabinet_identity
 from ..ip_utils import get_client_ip
 from ..schemas.auth import (
     AuthResponse,
@@ -315,8 +316,9 @@ async def _create_auth_response(user: User, db: AsyncSession) -> AuthResponse:
         permissions=user_permissions,
         roles=user_role_names,
         role_level=user_role_level,
+        auth_version=getattr(user, 'cabinet_auth_version', 0) or 0,
     )
-    refresh_token = create_refresh_token(user.id)
+    refresh_token = create_refresh_token(user.id, auth_version=getattr(user, 'cabinet_auth_version', 0) or 0)
     expires_in = settings.get_cabinet_access_token_expire_minutes() * 60
 
     return AuthResponse(
@@ -627,6 +629,12 @@ async def _sync_subscription_from_panel_by_email(db: AsyncSession, user: User) -
 
             for panel_user in panel_users_to_sync:
                 logger.info('Syncing panel subscription for email', email=user.email, panel_user_id=panel_user.id)
+
+                # Detached email metadata may still be present in the panel.
+                # Email login alone cannot adopt a panel account tied to another Telegram ID.
+                panel_telegram_id = getattr(panel_user, 'telegram_id', None)
+                if panel_telegram_id is not None and panel_telegram_id != user.telegram_id:
+                    continue
 
                 # Аккаунт уже закреплён за другим человеком — не забираем. Раньше в
                 # одиночном режиме смотрели только users.remnawave_id и пропускали
@@ -1267,7 +1275,8 @@ async def register_email(
 
     Requires valid JWT token from Telegram authentication.
     Sends verification email to the provided address.
-    If the email belongs to another active user, offers account merge.
+    If the email belongs to another user without Telegram, offers account merge.
+    An email already linked to Telegram must be unlinked first.
     """
     await require_email_auth_enabled(db)
     # Rate limit
@@ -1280,6 +1289,9 @@ async def register_email(
         )
 
     # Check if user already has a verified email — block before doing anything else
+    await lock_cabinet_identity(db, user)
+    if user.telegram_id is not None and user.email:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TELEGRAM_EMAIL_CHANGE_REQUIRES_SUPPORT)
     if user.email and user.email_verified:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -1317,6 +1329,11 @@ async def register_email(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail='This email is already linked to your account',
+            )
+        if existing_email_user.telegram_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=EMAIL_LINKED_TO_TELEGRAM,
             )
         # SECURITY — account-takeover prevention. Merging absorbs the existing
         # account (its subscription, balance, email) into the caller's account
@@ -1487,6 +1504,12 @@ async def verify_email_merge(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='That account is no longer available to merge.',
+        )
+    if secondary.telegram_id is not None:
+        await clear_email_merge_otp(user.id)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=EMAIL_LINKED_TO_TELEGRAM,
         )
 
     await clear_email_merge_otp(user.id)
@@ -2211,7 +2234,7 @@ async def refresh_token(
 
     user = await get_user_by_id(db, user_id)
 
-    if not user or user.status != 'active':
+    if not user or user.status != 'active' or not token_matches_user_version(payload, user):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail='User not found or inactive',
@@ -2224,6 +2247,7 @@ async def refresh_token(
         permissions=user_permissions,
         roles=user_role_names,
         role_level=user_role_level,
+        auth_version=getattr(user, 'cabinet_auth_version', 0) or 0,
     )
     expires_in = settings.get_cabinet_access_token_expire_minutes() * 60
 
@@ -2293,6 +2317,8 @@ async def auto_login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail='User not found',
         )
+    if not token_matches_user_version(payload, user):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Session revoked')
 
     if user.status != UserStatus.ACTIVE.value:
         raise HTTPException(
@@ -2533,6 +2559,10 @@ async def request_email_change(
             headers={'Retry-After': '300'},
         )
 
+    await lock_cabinet_identity(db, user)
+    if user.telegram_id is not None and user.email:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TELEGRAM_EMAIL_CHANGE_REQUIRES_SUPPORT)
+
     if not user.email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -2726,6 +2756,10 @@ async def verify_email_change(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail='Too many invalid attempts. Please request a new code.',
         )
+
+    await lock_cabinet_identity(db, user)
+    if user.telegram_id is not None and user.email:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TELEGRAM_EMAIL_CHANGE_REQUIRES_SUPPORT)
 
     success, message = await verify_and_apply_email_change(db, user, request.code)
 

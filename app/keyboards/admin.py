@@ -1120,7 +1120,12 @@ def get_admin_statistics_keyboard(language: str = 'ru') -> InlineKeyboardMarkup:
 
 
 def get_user_management_keyboard(
-    user_id: int, user_status: str, language: str = 'ru', back_callback: str = 'admin_users_list'
+    user_id: int,
+    user_status: str,
+    language: str = 'ru',
+    back_callback: str = 'admin_users_list',
+    *,
+    can_unlink_email: bool = False,
 ) -> InlineKeyboardMarkup:
     texts = get_texts(language)
 
@@ -1212,6 +1217,16 @@ def get_user_management_keyboard(
             [
                 InlineKeyboardButton(
                     text=_t(texts, 'ADMIN_USER_ALREADY_DELETED', '❌ Пользователь удален'), callback_data='noop'
+                )
+            ]
+        )
+
+    if can_unlink_email:
+        keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text=_t(texts, 'ADMIN_USER_UNLINK_EMAIL', '✉️ Отвязать почту'),
+                    callback_data=f'admin_user_email_unlink_{user_id}',
                 )
             ]
         )

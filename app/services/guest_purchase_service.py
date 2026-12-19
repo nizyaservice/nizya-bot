@@ -520,7 +520,9 @@ async def fulfill_purchase(
             purchase.status = GuestPurchaseStatus.PENDING_ACTIVATION.value
             purchase.user_id = user.id
             if recipient_type == 'email' and not purchase.is_gift and is_new_account:
-                purchase.auto_login_token = create_auto_login_token(user.id)
+                purchase.auto_login_token = create_auto_login_token(
+                    user.id, auth_version=getattr(user, 'cabinet_auth_version', 0) or 0
+                )
             await db.commit()
             await db.refresh(purchase, attribute_names=['landing', 'user', 'buyer'])
 
@@ -614,7 +616,9 @@ async def fulfill_purchase(
             pass
 
         if recipient_type == 'email' and not purchase.is_gift and is_new_account:
-            purchase.auto_login_token = create_auto_login_token(user.id)
+            purchase.auto_login_token = create_auto_login_token(
+                user.id, auth_version=getattr(user, 'cabinet_auth_version', 0) or 0
+            )
 
         await db.commit()
         await db.refresh(purchase, attribute_names=['landing', 'user', 'buyer'])
@@ -1642,7 +1646,9 @@ async def activate_purchase(db: AsyncSession, purchase_token: str, *, skip_notif
         # The token is surfaced only to the claimer (claim endpoint), never on
         # the buyer's success page (_build_purchase_status_response gates that).
         if user.auth_type == 'email' and is_new_account:
-            purchase.auto_login_token = create_auto_login_token(user.id)
+            purchase.auto_login_token = create_auto_login_token(
+                user.id, auth_version=getattr(user, 'cabinet_auth_version', 0) or 0
+            )
 
         # Single atomic commit: subscription + purchase status + user changes
         await db.commit()

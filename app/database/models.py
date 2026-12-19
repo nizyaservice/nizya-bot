@@ -2441,6 +2441,8 @@ class User(Base):
     email_verification_expires = Column(AwareDateTime(), nullable=True)
     password_reset_token = Column(String(255), nullable=True)
     password_reset_expires = Column(AwareDateTime(), nullable=True)
+    # Увеличивается при административной отвязке почты, отзывает старые JWT.
+    cabinet_auth_version = Column(Integer, default=0, nullable=False, server_default='0')
     cabinet_last_login = Column(AwareDateTime(), nullable=True)
     # Campaign slug saved at registration, consumed at email verification
     pending_campaign_slug = Column(String(64), nullable=True)

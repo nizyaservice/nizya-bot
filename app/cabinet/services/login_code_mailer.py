@@ -55,3 +55,15 @@ async def send_login_code(email: str, code: str, language: str | None = None) ->
     if not sent:
         logger.warning('Письмо с кодом входа не отправлено')
     return bool(sent)
+
+
+async def send_telegram_email_link_code(email: str, code: str, language: str | None = None) -> bool:
+    """Send a code explicitly describing the Telegram account linking operation."""
+    texts = get_texts(language or 'ru')
+    subject = texts.t('TELEGRAM_EMAIL_LINK_CODE_SUBJECT', 'Код привязки почты к Telegram')
+    body = texts.t(
+        'TELEGRAM_EMAIL_LINK_CODE_BODY',
+        '<p>Код для привязки почты к аккаунту в Telegram: <b>{code}</b></p>'
+        '<p>Код действует {minutes} минут. Если вы не запрашивали привязку, никому не сообщайте код.</p>',
+    ).format(code=html.escape(code), minutes=LOGIN_OTP_TTL_SECONDS // 60)
+    return bool(await asyncio.to_thread(email_service.send_email, to_email=email, subject=subject, body_html=body))

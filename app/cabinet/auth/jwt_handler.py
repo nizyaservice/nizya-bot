@@ -36,6 +36,7 @@ def create_access_token(
     permissions: list[str] | None = None,
     roles: list[str] | None = None,
     role_level: int = 0,
+    auth_version: int = 0,
 ) -> str:
     """
     Create a short-lived access token.
@@ -58,6 +59,7 @@ def create_access_token(
         'type': 'access',
         'exp': expires,
         'iat': datetime.now(UTC),
+        'auth_version': auth_version,
     }
 
     # Добавляем telegram_id только если он есть
@@ -76,7 +78,7 @@ def create_access_token(
     return jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
 
 
-def create_refresh_token(user_id: int) -> str:
+def create_refresh_token(user_id: int, *, auth_version: int = 0) -> str:
     """
     Create a long-lived refresh token.
 
@@ -94,6 +96,7 @@ def create_refresh_token(user_id: int) -> str:
         'type': 'refresh',
         'exp': expires,
         'iat': datetime.now(UTC),
+        'auth_version': auth_version,
     }
 
     secret = settings.get_cabinet_jwt_secret()
@@ -153,7 +156,12 @@ def get_token_payload(token: str, expected_type: str = 'access') -> dict[str, An
     return payload
 
 
-def create_auto_login_token(user_id: int, ttl_hours: int = 72) -> str:
+def token_matches_user_version(payload: dict[str, Any], user: Any) -> bool:
+    """Legacy tokens are valid for version zero; unlinking email advances the version."""
+    return payload.get('auth_version', 0) == (getattr(user, 'cabinet_auth_version', 0) or 0)
+
+
+def create_auto_login_token(user_id: int, ttl_hours: int = 72, *, auth_version: int = 0) -> str:
     """Short-lived JWT for auto-login from guest purchase success page."""
     expires = datetime.now(UTC) + timedelta(hours=ttl_hours)
     payload = {
@@ -161,6 +169,7 @@ def create_auto_login_token(user_id: int, ttl_hours: int = 72) -> str:
         'type': 'auto_login',
         'exp': expires,
         'iat': datetime.now(UTC),
+        'auth_version': auth_version,
     }
     return jwt.encode(payload, settings.get_cabinet_jwt_secret(), algorithm=JWT_ALGORITHM)
 

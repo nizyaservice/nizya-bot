@@ -61,6 +61,17 @@ class CabinetConnectionManager:
 
         logger.debug('Cabinet WS disconnected: user_id', user_id=user_id)
 
+    async def disconnect_user(self, user_id: int) -> None:
+        """Close active connections when cabinet credentials are revoked."""
+        async with self._lock:
+            connections = self._user_connections.pop(user_id, set())
+            self._admin_connections.pop(user_id, None)
+        for websocket in connections:
+            try:
+                await websocket.close(code=1008, reason='Session revoked')
+            except Exception as error:
+                logger.debug('Cabinet WS already closed', user_id=user_id, error=str(error))
+
     async def send_to_user(self, user_id: int, message: dict) -> None:
         """Отправить сообщение конкретному пользователю."""
         # Snapshot connections under the lock to avoid mutation during iteration

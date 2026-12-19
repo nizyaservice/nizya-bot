@@ -102,6 +102,45 @@ _PARTNER_STATUS_PRIORITY: dict[str, int] = {
     PartnerStatus.APPROVED.value: 3,
 }
 
+EMAIL_LINKED_TO_TELEGRAM = (
+    'Эта почта уже привязана к другому Telegram-аккаунту. '
+    'Обратитесь в поддержку, если хотите отвязать почту от текущего телеграм-аккаунта и привязать к новому.'
+)
+TELEGRAM_EMAIL_CHANGE_REQUIRES_SUPPORT = 'Отвязать или изменить почту, привязанную к Telegram, можно через поддержку.'
+
+
+class TelegramAccountMergeBlocked(ValueError):
+    """The requested merge would bypass an existing Telegram link."""
+
+
+def get_telegram_merge_conflict(primary: User, secondary: User, provider: str | None) -> str | None:
+    """Protect Telegram-linked accounts from reassignment through email or OAuth."""
+    if provider == 'email' and secondary.telegram_id is not None:
+        return EMAIL_LINKED_TO_TELEGRAM
+    if (provider == 'telegram' or provider in OAUTH_PROVIDER_COLUMNS) and (
+        primary.telegram_id is not None and secondary.telegram_id is not None
+    ):
+        return 'Оба аккаунта уже привязаны к Telegram. Объединение таких аккаунтов недоступно.'
+    # A user-initiated merge must not discard an email already linked to Telegram.
+    if provider in ('email', 'telegram', *OAUTH_PROVIDER_COLUMNS) and primary.email and secondary.email:
+        if secondary.telegram_id is not None or (
+            primary.telegram_id is not None and secondary.password_hash and not primary.password_hash
+        ):
+            return TELEGRAM_EMAIL_CHANGE_REQUIRES_SUPPORT
+    return None
+
+
+def get_live_merge_subscriptions(user: User) -> list[Subscription]:
+    """Subscriptions with remaining time that can participate in a link choice."""
+    from app.services.tariff_switch_policy import remaining_days_for_switch
+
+    now = datetime.now(UTC)
+    return [
+        sub
+        for sub in user.subscriptions
+        if sub.status in ('active', 'trial', 'limited') and remaining_days_for_switch(sub.end_date, now) > 0
+    ]
+
 
 async def _count_referrals(db: AsyncSession, user_id: int) -> int:
     """Сколько людей пришло по реферальной ссылке аккаунта (User.referred_by_id)."""
@@ -161,6 +200,7 @@ async def get_merge_preview(
     db: AsyncSession,
     primary_user_id: int,
     secondary_user_id: int,
+    provider: str | None = None,
 ) -> dict[str, Any]:
     """Возвращает превью данных обоих аккаунтов для подтверждения мержа.
 
@@ -168,6 +208,7 @@ async def get_merge_preview(
         db: Сессия БД.
         primary_user_id: ID основного аккаунта (останется).
         secondary_user_id: ID вторичного аккаунта (будет поглощён).
+        provider: Способ входа, через который запрошено объединение.
 
     Returns:
         Словарь с ключами 'primary' и 'secondary', содержащими превью данных.
@@ -185,6 +226,10 @@ async def get_merge_preview(
         raise ValueError(f'Основной пользователь (id={primary_user_id}) не найден')
     if not secondary:
         raise ValueError(f'Вторичный пользователь (id={secondary_user_id}) не найден')
+
+    conflict = get_telegram_merge_conflict(primary, secondary, provider)
+    if conflict:
+        raise TelegramAccountMergeBlocked(conflict)
 
     return {
         'primary': _build_user_preview(primary),
@@ -565,12 +610,24 @@ async def _push_end_date_to_panel(db: AsyncSession, subscription: Subscription) 
         )
 
 
+async def _cancel_discarded_subscription_recurring(db: AsyncSession, subscription_id: int) -> None:
+    from app.services.cashera_recurring_cancel import cancel_cashera_recurring_for_subscription_safe
+    from app.services.payment.lava import cancel_lava_recurring_for_subscription_safe
+    from app.services.payment.platega import cancel_platega_recurring_for_subscription_safe
+
+    await cancel_platega_recurring_for_subscription_safe(db, subscription_id, commit=False)
+    await cancel_lava_recurring_for_subscription_safe(db, subscription_id, commit=False)
+    await cancel_cashera_recurring_for_subscription_safe(db, subscription_id, commit=False)
+
+
 async def _handle_subscription_merge(
     db: AsyncSession,
     primary: User,
     secondary: User,
     keep_subscription_from: Literal['primary', 'secondary'],
     deferred_remnawave_deletions: list[int],
+    selected_subscription_pair: tuple[int, int] | None = None,
+    prefer_live_subscriptions: bool = False,
 ) -> None:
     """Обрабатывает мерж подписок между двумя аккаунтами.
 
@@ -601,21 +658,26 @@ async def _handle_subscription_merge(
                 sub_tariff_id = getattr(sub, 'tariff_id', None)
                 sub_remnawave_id = getattr(sub, 'remnawave_id', None)
 
+                # The bot can explicitly combine two live subscriptions, even with different tariffs.
+                selected_pair = selected_subscription_pair is not None and sub.id == selected_subscription_pair[1]
                 # Check for tariff conflict: primary already has active sub for the same tariff
-                if (
+                if selected_pair or (
                     sub_tariff_id is not None
                     and sub.status in ('active', 'trial')
                     and sub_tariff_id in primary_active_tariff_ids
                 ):
                     # Resolve conflict: keep the subscription with the later end_date
-                    primary_conflict = next(
-                        (
-                            ps
-                            for ps in primary_subs
-                            if ps.tariff_id == sub_tariff_id and ps.status in ('active', 'trial')
-                        ),
-                        None,
-                    )
+                    if selected_pair:
+                        primary_conflict = next(ps for ps in primary_subs if ps.id == selected_subscription_pair[0])
+                    else:
+                        primary_conflict = next(
+                            (
+                                ps
+                                for ps in primary_subs
+                                if ps.tariff_id == sub_tariff_id and ps.status in ('active', 'trial')
+                            ),
+                            None,
+                        )
                     if primary_conflict:
                         primary_end = getattr(primary_conflict, 'end_date', None)
                         secondary_end = getattr(sub, 'end_date', None)
@@ -623,6 +685,19 @@ async def _handle_subscription_merge(
                         secondary_wins = (secondary_end is None and primary_end is not None) or (
                             secondary_end is not None and primary_end is not None and secondary_end > primary_end
                         )
+                        if selected_pair:
+                            secondary_wins = keep_subscription_from == 'secondary'
+                            discarded = primary_conflict if secondary_wins else sub
+                            retained = sub if secondary_wins else primary_conflict
+                            await _cancel_discarded_subscription_recurring(db, discarded.id)
+                            if discarded.remnawave_id:
+                                if discarded.remnawave_id != retained.remnawave_id:
+                                    deferred_remnawave_deletions.append(discarded.remnawave_id)
+                                if primary.remnawave_id == discarded.remnawave_id:
+                                    primary.remnawave_id = None
+                                if secondary.remnawave_id == discarded.remnawave_id:
+                                    secondary.remnawave_id = None
+                                discarded.remnawave_id = None
                         if secondary_wins:
                             # Secondary sub is better — expire primary's, transfer secondary's
                             logger.info(
@@ -655,7 +730,8 @@ async def _handle_subscription_merge(
                             sub.status = 'expired'
                             sub.autopay_enabled = False
                             sub.user_id = primary.id
-                            transferred.append(sub)
+                            if not selected_pair:
+                                transferred.append(sub)
                             absorbed_into.append(primary_conflict)
                         continue
 
@@ -697,10 +773,24 @@ async def _handle_subscription_merge(
     # Legacy single-subscription mode
     primary_subs = getattr(primary, 'subscriptions', None) or []
     secondary_subs = getattr(secondary, 'subscriptions', None) or []
-    primary_sub = primary_subs[0] if primary_subs else None
-    secondary_sub = secondary_subs[0] if secondary_subs else None
+    if selected_subscription_pair:
+        primary_sub = next(sub for sub in primary_subs if sub.id == selected_subscription_pair[0])
+        secondary_sub = next(sub for sub in secondary_subs if sub.id == selected_subscription_pair[1])
+    else:
+        if prefer_live_subscriptions:
+            primary_subs = get_live_merge_subscriptions(primary) or primary_subs
+            secondary_subs = get_live_merge_subscriptions(secondary) or secondary_subs
+        primary_sub = primary_subs[0] if primary_subs else None
+        secondary_sub = secondary_subs[0] if secondary_subs else None
     has_primary_sub = primary_sub is not None
     has_secondary_sub = secondary_sub is not None
+    primary_panel_id = primary.remnawave_id
+    secondary_panel_id = secondary.remnawave_id
+    if prefer_live_subscriptions:
+        if primary_sub and primary_sub.remnawave_id:
+            primary_panel_id = primary_sub.remnawave_id
+        if secondary_sub and secondary_sub.remnawave_id:
+            secondary_panel_id = secondary_sub.remnawave_id
 
     # Ни у кого нет подписки — ничего не делаем
     if not has_primary_sub and not has_secondary_sub:
@@ -713,9 +803,14 @@ async def _handle_subscription_merge(
 
     # Подписка только у primary — удаляем RemnaWave юзера secondary (если есть)
     if has_primary_sub and not has_secondary_sub:
-        if secondary.remnawave_id:
-            deferred_remnawave_deletions.append(secondary.remnawave_id)
+        if secondary_panel_id and secondary_panel_id != primary_panel_id:
+            deferred_remnawave_deletions.append(secondary_panel_id)
             secondary.remnawave_id = None
+        if prefer_live_subscriptions and primary_panel_id and primary.remnawave_id != primary_panel_id:
+            if secondary.remnawave_id == primary_panel_id:
+                secondary.remnawave_id = None
+                await db.flush()
+            primary.remnawave_id = primary_panel_id
         logger.info(
             'Мерж подписок: оставлена подписка primary, secondary не имел подписки',
             primary_id=primary.id,
@@ -728,8 +823,8 @@ async def _handle_subscription_merge(
         assert secondary_sub is not None
         secondary_sub.user_id = primary.id
         # Переносим remnawave_id (clear→flush→assign — unique constraint safety)
-        if secondary.remnawave_id:
-            panel_id_to_transfer = secondary.remnawave_id
+        if secondary_panel_id:
+            panel_id_to_transfer = secondary_panel_id
             secondary.remnawave_id = None
             await db.flush()
             primary.remnawave_id = panel_id_to_transfer
@@ -747,22 +842,16 @@ async def _handle_subscription_merge(
 
     if keep_subscription_from == 'secondary':
         # Удаляем подписку primary из RemnaWave
-        if primary.remnawave_id:
-            deferred_remnawave_deletions.append(primary.remnawave_id)
+        if primary_panel_id and primary_panel_id != secondary_panel_id:
+            deferred_remnawave_deletions.append(primary_panel_id)
             primary.remnawave_id = None
         # СБП-автопродление Platega удаляемой подписки отменяем ДО delete: CASCADE
         # снесёт локальную запись, и Platega продолжила бы списывать в никуда.
-        from app.services.cashera_recurring_cancel import cancel_cashera_recurring_for_subscription_safe
-        from app.services.payment.lava import cancel_lava_recurring_for_subscription_safe
-        from app.services.payment.platega import cancel_platega_recurring_for_subscription_safe
-
         # Остаток удаляемой подписки переносим на выбранную ДО удаления: после
         # delete читать её срок и тариф уже нечем.
         absorbed_days = await _absorb_remaining_days(db, keep=secondary_sub, drop=primary_sub)
 
-        await cancel_platega_recurring_for_subscription_safe(db, primary_sub.id, commit=False)
-        await cancel_lava_recurring_for_subscription_safe(db, primary_sub.id, commit=False)
-        await cancel_cashera_recurring_for_subscription_safe(db, primary_sub.id, commit=False)
+        await _cancel_discarded_subscription_recurring(db, primary_sub.id)
         # Явно удаляем subscription_servers перед подпиской (CASCADE настроен, но делаем явно для ясности)
         await db.execute(delete(SubscriptionServer).where(SubscriptionServer.subscription_id == primary_sub.id))
         # Удаляем запись подписки primary
@@ -771,8 +860,8 @@ async def _handle_subscription_merge(
         # Переносим подписку secondary на primary
         secondary_sub.user_id = primary.id
         # Переносим remnawave_id (clear→flush→assign — unique constraint safety)
-        if secondary.remnawave_id:
-            panel_id_to_transfer = secondary.remnawave_id
+        if secondary_panel_id:
+            panel_id_to_transfer = secondary_panel_id
             secondary.remnawave_id = None
             await db.flush()
             primary.remnawave_id = panel_id_to_transfer
@@ -789,19 +878,18 @@ async def _handle_subscription_merge(
     else:
         # keep_subscription_from == 'primary' (по умолчанию)
         # Удаляем подписку secondary из RemnaWave
-        if secondary.remnawave_id:
-            deferred_remnawave_deletions.append(secondary.remnawave_id)
+        if secondary_panel_id and secondary_panel_id != primary_panel_id:
+            deferred_remnawave_deletions.append(secondary_panel_id)
             secondary.remnawave_id = None
+        if prefer_live_subscriptions and primary_panel_id and primary.remnawave_id != primary_panel_id:
+            if secondary.remnawave_id == primary_panel_id:
+                secondary.remnawave_id = None
+                await db.flush()
+            primary.remnawave_id = primary_panel_id
         # СБП-автопродление Platega удаляемой подписки отменяем ДО delete (см. выше).
-        from app.services.cashera_recurring_cancel import cancel_cashera_recurring_for_subscription_safe
-        from app.services.payment.lava import cancel_lava_recurring_for_subscription_safe
-        from app.services.payment.platega import cancel_platega_recurring_for_subscription_safe
-
         absorbed_days = await _absorb_remaining_days(db, keep=primary_sub, drop=secondary_sub)
 
-        await cancel_platega_recurring_for_subscription_safe(db, secondary_sub.id, commit=False)
-        await cancel_lava_recurring_for_subscription_safe(db, secondary_sub.id, commit=False)
-        await cancel_cashera_recurring_for_subscription_safe(db, secondary_sub.id, commit=False)
+        await _cancel_discarded_subscription_recurring(db, secondary_sub.id)
         # Явно удаляем subscription_servers перед подпиской (CASCADE настроен, но делаем явно для ясности)
         await db.execute(delete(SubscriptionServer).where(SubscriptionServer.subscription_id == secondary_sub.id))
         # Удаляем запись подписки secondary
@@ -825,6 +913,9 @@ async def execute_merge(
     provider: str | None = None,
     provider_id: str | None = None,
     deferred_remnawave_deletions: list[int] | None = None,
+    expected_primary_auth_version: int | None = None,
+    telegram_email_link: bool = False,
+    selected_subscription_pair: tuple[int, int] | None = None,
 ) -> User:
     """Выполняет атомарный мерж двух аккаунтов. Caller отвечает за commit/rollback.
 
@@ -837,6 +928,7 @@ async def execute_merge(
         keep_subscription_from: 'primary' или 'secondary' — чью подписку оставить.
         provider: OAuth-провайдер, инициировавший мерж (для логирования).
         provider_id: ID провайдера (для логирования).
+        expected_primary_auth_version: Версия сессии инициатора при подтверждении слияния.
 
     Returns:
         Обновлённый объект primary User.
@@ -880,6 +972,46 @@ async def execute_merge(
     from app.services.grace_access_runtime import ensure_no_open_grace_for_users
 
     await ensure_no_open_grace_for_users(db, (primary_user_id, secondary_user_id))
+
+    # The grace guard locks both user rows. Refresh the identities under that
+    # lock: a Telegram account may have been linked after the merge token was issued.
+    if isinstance(primary, User) and isinstance(secondary, User):
+        await db.refresh(primary, ['telegram_id', 'email', 'password_hash', 'status', 'cabinet_auth_version'])
+        await db.refresh(secondary, ['telegram_id', 'email', 'password_hash', 'status'])
+        if primary.status == UserStatus.DELETED.value or secondary.status == UserStatus.DELETED.value:
+            raise ValueError('Один из аккаунтов уже удалён')
+
+    if (
+        expected_primary_auth_version is not None
+        and (getattr(primary, 'cabinet_auth_version', 0) or 0) != expected_primary_auth_version
+    ):
+        raise ValueError('Сессия инициатора объединения отозвана')
+
+    conflict = get_telegram_merge_conflict(primary, secondary, provider)
+    if conflict:
+        raise TelegramAccountMergeBlocked(conflict)
+    if provider == 'email' and (secondary.email or '').strip().lower() != provider_id:
+        raise ValueError('Email поглощаемого аккаунта изменился после подтверждения')
+
+    if telegram_email_link:
+        if not primary.telegram_id or primary.email or primary.status != 'active' or secondary.status != 'active':
+            raise ValueError('Аккаунты изменились после подтверждения почты')
+        if isinstance(primary, User) and isinstance(secondary, User):
+            await db.refresh(primary, ['subscriptions'])
+            await db.refresh(secondary, ['subscriptions'])
+            for sub in (*primary.subscriptions, *secondary.subscriptions):
+                await db.refresh(sub)
+        primary_live = get_live_merge_subscriptions(primary)
+        secondary_live = get_live_merge_subscriptions(secondary)
+        if not settings.is_multi_tariff_enabled() and (len(primary_live) > 1 or len(secondary_live) > 1):
+            raise ValueError('Несколько активных подписок в режиме одной подписки')
+        current_pair = (
+            (primary_live[0].id, secondary_live[0].id) if len(primary_live) == len(secondary_live) == 1 else None
+        )
+        if current_pair != selected_subscription_pair:
+            raise ValueError('Подписки изменились после подтверждения почты')
+        if selected_subscription_pair is None:
+            keep_subscription_from = 'secondary' if secondary_live and not primary_live else 'primary'
 
     oauth_transfers: list[tuple[str, object]] = []
     for field in _OAUTH_FIELDS:
@@ -1028,7 +1160,15 @@ async def execute_merge(
     )
 
     # 5. Мерж подписок
-    await _handle_subscription_merge(db, primary, secondary, keep_subscription_from, pending_remnawave_deletions)
+    await _handle_subscription_merge(
+        db,
+        primary,
+        secondary,
+        keep_subscription_from,
+        pending_remnawave_deletions,
+        selected_subscription_pair,
+        prefer_live_subscriptions=telegram_email_link,
+    )
 
     # 6. Переназначение транзакций
     await db.execute(update(Transaction).where(Transaction.user_id == secondary.id).values(user_id=primary.id))

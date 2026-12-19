@@ -40,11 +40,18 @@ async def _providers(monkeypatch, user):
 
 @pytest.mark.asyncio
 async def test_google_row_names_the_email_that_unlinking_forgets(monkeypatch):
-    rows = await _providers(monkeypatch, _user())
+    rows = await _providers(monkeypatch, _user(telegram_id=None))
 
     assert rows['google'].linked and rows['google'].forgets_email == 'person@gmail.com'
     assert rows['telegram'].forgets_email is None
     assert rows['email'].linked is False, 'email без пароля — не способ входа'
+
+
+@pytest.mark.asyncio
+async def test_telegram_email_is_not_forgotten_by_unlinking_google(monkeypatch):
+    rows = await _providers(monkeypatch, _user())
+
+    assert rows['google'].linked and rows['google'].forgets_email is None
 
 
 @pytest.mark.asyncio

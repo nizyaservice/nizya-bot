@@ -1,8 +1,8 @@
 """Email account merge now requires an emailed one-time code + an initiator-bound
 execute step (account-takeover prevention).
 
-- POST /cabinet/auth/email/register on a conflict mails a code to the EXISTING
-  account and returns merge_verification='email_code' (NO merge token yet).
+- POST /cabinet/auth/email/register sends a merge code only for accounts
+  without Telegram; accounts with Telegram must unlink the email first.
 - POST /cabinet/auth/email/merge/verify checks the code, then mints the token.
 - POST /cabinet/auth/merge/{token} only runs for the authenticated initiator.
 """
@@ -16,10 +16,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import HTTPException, status
 
-from app.cabinet.routes.account_linking import MergeRequest, execute_merge_endpoint
+from app.cabinet.routes.account_linking import MergeRequest, execute_merge_endpoint, get_merge_preview_endpoint
 from app.cabinet.routes.auth import register_email, verify_email_merge
 from app.cabinet.schemas.auth import EmailMergeVerifyRequest, EmailRegisterRequest
 from app.database.models import UserStatus
+
+
+WARNING = (
+    'Эта почта уже привязана к другому Telegram-аккаунту. '
+    'Обратитесь в поддержку, если хотите отвязать почту от текущего телеграм-аккаунта и привязать к новому.'
+)
 
 
 def _db_returning(existing: object) -> AsyncMock:
@@ -31,12 +37,26 @@ def _db_returning(existing: object) -> AsyncMock:
     return db
 
 
-def _attacker() -> SimpleNamespace:
-    return SimpleNamespace(id=1, email=None, email_verified=False, language='en', first_name='Eve')
+def _attacker(telegram_id: int | None = 111) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=1,
+        telegram_id=telegram_id,
+        email=None,
+        email_verified=False,
+        language='en',
+        first_name='Eve',
+        status=UserStatus.ACTIVE.value,
+    )
 
 
-def _victim() -> SimpleNamespace:
-    return SimpleNamespace(id=2, email='victim@example.com', email_verified=True, status=UserStatus.ACTIVE.value)
+def _victim(*, telegram_id: int | None = None) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=2,
+        telegram_id=telegram_id,
+        email='victim@example.com',
+        email_verified=True,
+        status=UserStatus.ACTIVE.value,
+    )
 
 
 def _auth(name: str, value: object):
@@ -81,6 +101,55 @@ async def test_email_conflict_sends_code_not_token() -> None:
 
 
 @pytest.mark.asyncio
+async def test_registration_cannot_replace_unverified_telegram_email() -> None:
+    user = _attacker()
+    user.email = 'existing@example.com'
+    db = _db_returning(None)
+    with ExitStack() as s:
+        s.enter_context(_auth('get_client_ip', MagicMock(return_value='1.2.3.4')))
+        s.enter_context(_auth('RateLimitCache.is_ip_rate_limited', AsyncMock(return_value=False)))
+        with pytest.raises(HTTPException) as exc:
+            await register_email(
+                request=EmailRegisterRequest(email='new@example.com', password='whatever-pw'),
+                raw_request=MagicMock(),
+                user=user,
+                db=db,
+            )
+    assert exc.value.status_code == status.HTTP_409_CONFLICT
+    assert user.email == 'existing@example.com'
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('telegram_id', [111, None])
+async def test_email_linked_to_telegram_requires_unlink_before_registration(telegram_id: int | None) -> None:
+    store = AsyncMock()
+    send = MagicMock()
+    mint = AsyncMock()
+    db = _db_returning(_victim(telegram_id=222))
+    with ExitStack() as s:
+        s.enter_context(_auth('get_client_ip', MagicMock(return_value='1.2.3.4')))
+        s.enter_context(_auth('RateLimitCache.is_ip_rate_limited', AsyncMock(return_value=False)))
+        s.enter_context(_auth('disposable_email_service.is_disposable', MagicMock(return_value=False)))
+        s.enter_context(_auth('store_email_merge_otp', store))
+        s.enter_context(_auth('email_service.send_email_change_code', send))
+        s.enter_context(_auth('create_merge_token', mint))
+        with pytest.raises(HTTPException) as exc:
+            await register_email(
+                request=EmailRegisterRequest(email='Victim@example.com', password='whatever-pw'),
+                raw_request=MagicMock(),
+                user=_attacker(telegram_id),
+                db=db,
+            )
+    assert exc.value.status_code == status.HTTP_409_CONFLICT
+    assert exc.value.detail == WARNING
+    store.assert_not_awaited()
+    send.assert_not_called()
+    mint.assert_not_awaited()
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_verify_wrong_code_rejected() -> None:
     mint = AsyncMock(return_value='tok')
     pending = {'secondary_user_id': 2, 'email': 'victim@example.com', 'code': '654321'}
@@ -120,6 +189,78 @@ async def test_verify_correct_code_issues_token() -> None:
         )
     assert result['merge_token'] == 'merge-tok-123'
     mint.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_old_code_cannot_merge_email_now_linked_to_telegram() -> None:
+    mint = AsyncMock()
+    clear = AsyncMock()
+    pending = {'secondary_user_id': 2, 'email': 'victim@example.com', 'code': '654321'}
+    with ExitStack() as s:
+        s.enter_context(_auth('get_client_ip', MagicMock(return_value='1.2.3.4')))
+        s.enter_context(_auth('RateLimitCache.is_ip_rate_limited', AsyncMock(return_value=False)))
+        s.enter_context(_auth('get_email_merge_otp', AsyncMock(return_value=pending)))
+        s.enter_context(_auth('clear_email_merge_otp', clear))
+        s.enter_context(_auth('get_user_by_id', AsyncMock(return_value=_victim(telegram_id=222))))
+        s.enter_context(_auth('create_merge_token', mint))
+        with pytest.raises(HTTPException) as exc:
+            await verify_email_merge(
+                request=EmailMergeVerifyRequest(code='654321'),
+                raw_request=MagicMock(),
+                user=_attacker(),
+                db=AsyncMock(),
+            )
+    assert exc.value.status_code == status.HTTP_409_CONFLICT
+    assert exc.value.detail == WARNING
+    clear.assert_awaited_once_with(1)
+    mint.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('preview', [True, False])
+async def test_old_merge_token_cannot_access_telegram_linked_account(preview: bool) -> None:
+    token_data = {
+        'primary_user_id': 1,
+        'secondary_user_id': 2,
+        'provider': 'email',
+        'provider_id': 'victim@example.com',
+    }
+    db = AsyncMock()
+    with ExitStack() as s:
+        s.enter_context(patch('app.cabinet.routes.account_linking.get_client_ip', return_value='1.2.3.4'))
+        s.enter_context(
+            patch('app.cabinet.routes.account_linking.RateLimitCache.is_ip_rate_limited', AsyncMock(return_value=False))
+        )
+        s.enter_context(
+            patch('app.cabinet.routes.account_linking.get_merge_token_data', AsyncMock(return_value=token_data))
+        )
+        s.enter_context(
+            patch('app.cabinet.routes.account_linking.consume_merge_token', AsyncMock(return_value=token_data))
+        )
+        s.enter_context(
+            patch(
+                'app.services.account_merge_service.get_user_by_id',
+                AsyncMock(side_effect=[_attacker(), _victim(telegram_id=222)]),
+            )
+        )
+        s.enter_context(patch('app.services.grace_access_runtime.ensure_no_open_grace_for_users', AsyncMock()))
+        with pytest.raises(HTTPException) as exc:
+            if preview:
+                await get_merge_preview_endpoint(raw_request=MagicMock(), merge_token='x' * 40, user=_attacker(), db=db)
+            else:
+                await execute_merge_endpoint(
+                    request=MergeRequest(keep_subscription_from=1),
+                    raw_request=MagicMock(),
+                    merge_token='x' * 40,
+                    user=_attacker(),
+                    db=db,
+                )
+    assert exc.value.status_code == status.HTTP_409_CONFLICT
+    assert exc.value.detail == WARNING
+    db.commit.assert_not_awaited()
+    db.flush.assert_not_awaited()
+    if not preview:
+        db.rollback.assert_awaited_once()
 
 
 @pytest.mark.asyncio

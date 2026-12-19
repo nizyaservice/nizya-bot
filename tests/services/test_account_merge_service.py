@@ -1,7 +1,7 @@
 """Tests for app.services.account_merge_service."""
 
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -10,6 +10,7 @@ import pytest
 from app.config import Settings, settings
 from app.services import account_merge_service
 from app.services.account_merge_service import (
+    TelegramAccountMergeBlocked,
     _build_subscription_preview,
     _build_user_preview,
     compute_auth_methods,
@@ -443,9 +444,39 @@ class TestExecuteMergeTelegramTransfer:
 
 
 class TestExecuteMergeEmailTransfer:
+    @pytest.mark.parametrize('provider', ['email', 'google', 'telegram'])
+    async def test_rejects_reassignment_of_telegram_account(self, monkeypatch, provider):
+        db = _make_db()
+        primary = _make_user(id=1, telegram_id=111)
+        secondary = _make_user(id=2, telegram_id=222, email='victim@example.com', balance_kopeks=100)
+        monkeypatch.setattr(
+            account_merge_service,
+            'get_user_by_id',
+            AsyncMock(side_effect=[primary, secondary]),
+        )
+        with pytest.raises(TelegramAccountMergeBlocked):
+            await execute_merge(db, 1, 2, provider=provider, provider_id='victim@example.com')
+
+        assert secondary.telegram_id == 222
+        assert secondary.email == 'victim@example.com'
+        assert secondary.balance_kopeks == 100
+        db.flush.assert_not_awaited()
+
+    @pytest.mark.parametrize('provider', ['email', 'google'])
+    async def test_merge_cannot_replace_email_of_telegram_account(self, monkeypatch, provider):
+        db = _make_db()
+        primary = _make_user(id=1, telegram_id=111, email='keep@example.com')
+        secondary = _make_user(id=2, email='other@example.com', password_hash='hash')
+        monkeypatch.setattr(account_merge_service, 'get_user_by_id', AsyncMock(side_effect=[primary, secondary]))
+        with pytest.raises(TelegramAccountMergeBlocked):
+            await execute_merge(db, 1, 2, provider=provider, provider_id='other@example.com')
+        assert primary.email == 'keep@example.com'
+        assert secondary.email == 'other@example.com'
+        db.flush.assert_not_awaited()
+
     async def test_transfers_email_and_password(self, monkeypatch):
         db = _make_db()
-        primary = _make_user(id=1)
+        primary = _make_user(id=1, telegram_id=111)
         secondary = _make_user(
             id=2,
             email='sec@example.com',
@@ -459,9 +490,10 @@ class TestExecuteMergeEmailTransfer:
             AsyncMock(side_effect=[primary, secondary]),
         )
         with _patch_remnawave_delete():
-            result = await execute_merge(db, 1, 2)
+            result = await execute_merge(db, 1, 2, provider='email', provider_id='sec@example.com')
 
         assert result.email == 'sec@example.com'
+        assert result.telegram_id == 111
         assert result.email_verified is True
         assert result.password_hash == 'hash_sec'
         # secondary cleared
@@ -982,6 +1014,61 @@ class TestExecuteMergeSubscription:
         assert mock_del.await_count == 2
         mock_del.assert_any_await(1001)
         mock_del.assert_any_await(1002)
+
+
+@pytest.mark.parametrize('multi_tariff', [False, True])
+@pytest.mark.parametrize('keep_from,added_days', [('primary', 20), ('secondary', 5)])
+async def test_bot_email_link_combines_selected_links_at_tariff_rates(monkeypatch, multi_tariff, keep_from, added_days):
+    db = _make_db()
+    end_date = datetime.now(UTC) + timedelta(days=10, minutes=1)
+    bot_sub = _make_subscription(id=11, user_id=1, tariff_id=10, remnawave_id=1001, end_date=end_date)
+    site_sub = _make_subscription(id=22, user_id=2, tariff_id=20, remnawave_id=1002, end_date=end_date)
+    primary = _make_user(id=1, telegram_id=111, subscriptions=[bot_sub], remnawave_id=None if multi_tariff else 1001)
+    secondary = _make_user(
+        id=2, email='person@example.com', subscriptions=[site_sub], remnawave_id=None if multi_tariff else 1002
+    )
+    monkeypatch.setattr(Settings, 'is_multi_tariff_enabled', lambda self: multi_tariff)
+    monkeypatch.setattr(account_merge_service, 'get_user_by_id', AsyncMock(side_effect=[primary, secondary]))
+    monkeypatch.setattr(account_merge_service, '_sync_transferred_subscriptions_to_panel', AsyncMock())
+    monkeypatch.setattr(account_merge_service, '_push_end_date_to_panel', AsyncMock())
+    monkeypatch.setattr(account_merge_service, '_cancel_discarded_subscription_recurring', AsyncMock())
+
+    async def load_tariff(_db, tariff_id):
+        return SimpleNamespace(
+            get_available_periods=lambda: [30],
+            get_price_for_period=lambda _: 30000 if tariff_id == 10 else 60000,
+        )
+
+    async def extend(_db, subscription, days, **kwargs):
+        subscription.end_date += timedelta(days=days)
+
+    monkeypatch.setattr(account_merge_service, '_load_tariff', load_tariff)
+    extender = AsyncMock(side_effect=extend)
+    monkeypatch.setattr('app.database.crud.subscription.extend_subscription', extender)
+    deferred = []
+
+    await execute_merge(
+        db,
+        1,
+        2,
+        keep_subscription_from=keep_from,
+        provider='email',
+        provider_id='person@example.com',
+        telegram_email_link=True,
+        selected_subscription_pair=(11, 22),
+        deferred_remnawave_deletions=deferred,
+    )
+
+    kept, discarded = (bot_sub, site_sub) if keep_from == 'primary' else (site_sub, bot_sub)
+    extender.assert_awaited_once_with(db, kept, added_days, reset_used_traffic=False, commit=False)
+    assert kept.end_date == end_date + timedelta(days=added_days)
+    assert kept.user_id == 1
+    assert deferred == [1002 if keep_from == 'primary' else 1001]
+    assert primary.telegram_id == 111 and primary.email == 'person@example.com'
+    if multi_tariff:
+        assert discarded.status == 'expired'
+    else:
+        db.delete.assert_awaited_once_with(discarded)
 
 
 class TestExecuteMergeSubscriptionMultiTariff:

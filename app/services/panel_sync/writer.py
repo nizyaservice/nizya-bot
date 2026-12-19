@@ -400,6 +400,7 @@ async def patch_panel_account(
     email: str | None = None,
     hwid_device_limit: int | None = None,
     tag: str | type(...) | None = ...,
+    clear_email: bool = False,
     update_call=None,
 ) -> RemnaWaveUser:
     """Обновить карточку аккаунта в панели, не трогая состояние подписки.
@@ -419,7 +420,9 @@ async def patch_panel_account(
         kwargs['description'] = description
     if telegram_id is not None:
         kwargs['telegram_id'] = telegram_id
-    if email is not None:
+    if clear_email:
+        kwargs['clear_email'] = True
+    elif email is not None:
         kwargs['email'] = email
     if hwid_device_limit is not None:
         kwargs['hwid_device_limit'] = hwid_device_limit
