@@ -101,6 +101,22 @@ async def test_new_email_becomes_verified_passwordless_login(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_merge_cannot_commit_without_the_confirmed_email(monkeypatch):
+    user = _user()
+    db = AsyncMock()
+    monkeypatch.setattr(service, 'execute_merge', AsyncMock(return_value=user))
+    delete_panel = AsyncMock()
+    monkeypatch.setattr(service, 'flush_remnawave_deletions', delete_panel)
+
+    with pytest.raises(service.EmailLinkError, match='changed'):
+        await service.apply_email_link(db, user, {'email': 'new@example.com', 'auth_version': 0}, secondary_id=2)
+
+    db.rollback.assert_awaited_once()
+    db.commit.assert_not_awaited()
+    delete_panel.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_existing_unverified_email_can_be_confirmed_without_replacing_it(monkeypatch):
     user = _user(email='owner@example.com')
     user.email_verified = False

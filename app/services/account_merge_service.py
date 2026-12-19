@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database.auth_methods import OAUTH_PROVIDER_COLUMNS, compute_auth_methods
-from app.database.crud.user import get_user_by_id
+from app.database.crud.user import get_user_by_id, lock_user_for_update
 from app.database.models import (
     AccessPolicy,
     AdminAuditLog,
@@ -973,11 +973,13 @@ async def execute_merge(
 
     await ensure_no_open_grace_for_users(db, (primary_user_id, secondary_user_id))
 
-    # The grace guard locks both user rows. Refresh the identities under that
-    # lock: a Telegram account may have been linked after the merge token was issued.
+    # The grace guard locks both user rows in a deterministic order. Reload
+    # identities and wallets before modifying either object. With autoflush=False,
+    # a later populate_existing would overwrite pending email/OAuth/Telegram
+    # transfers when the absorbed account still has money or bonus points.
     if isinstance(primary, User) and isinstance(secondary, User):
-        await db.refresh(primary, ['telegram_id', 'email', 'password_hash', 'status', 'cabinet_auth_version'])
-        await db.refresh(secondary, ['telegram_id', 'email', 'password_hash', 'status'])
+        primary = await lock_user_for_update(db, primary)
+        secondary = await lock_user_for_update(db, secondary)
         if primary.status == UserStatus.DELETED.value or secondary.status == UserStatus.DELETED.value:
             raise ValueError('Один из аккаунтов уже удалён')
 
@@ -1093,15 +1095,6 @@ async def execute_merge(
     # 4. Суммируем баланс (включая отрицательный — долг не должен исчезать)
     transferred_kopeks = secondary.balance_kopeks
     if transferred_kopeks != 0:
-        from app.database.models import User as UserModel
-
-        if isinstance(primary, UserModel):
-            from app.database.crud.user import lock_user_for_update
-
-            primary = await lock_user_for_update(db, primary)
-            secondary = await lock_user_for_update(db, secondary)
-            # Re-read after lock in case concurrent payment changed it
-            transferred_kopeks = secondary.balance_kopeks
         primary.balance_kopeks += transferred_kopeks
         secondary.balance_kopeks = 0
         logger.info(
@@ -1112,19 +1105,9 @@ async def execute_merge(
         )
 
     # 4b. Бонусные баллы — такой же кошелёк, и терять их при слиянии нельзя.
-    # Блокировку строк берём ту же, что для баланса (выше), либо берём здесь,
-    # если баланс был нулевым и до неё не дошло.
+    # Оба кошелька уже прочитаны под блокировкой строк в начале объединения.
     transferred_points = secondary.bonus_points_kopeks or 0
     if transferred_points != 0:
-        from app.database.models import User as UserModel
-
-        if transferred_kopeks == 0 and isinstance(primary, UserModel):
-            from app.database.crud.user import lock_user_for_update
-
-            primary = await lock_user_for_update(db, primary)
-            secondary = await lock_user_for_update(db, secondary)
-            transferred_points = secondary.bonus_points_kopeks or 0
-
         primary.bonus_points_kopeks = (primary.bonus_points_kopeks or 0) + transferred_points
         secondary.bonus_points_kopeks = 0
         logger.info(

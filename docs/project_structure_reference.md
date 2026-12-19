@@ -4367,6 +4367,9 @@
 - `tests/cabinet/test_telegram_consent_keeps_credential.py` — Python-модуль
   Классы: нет
   Функции: `test_widget_428_leaves_the_payload_unconsumed`, `test_widget_retry_with_consent_consumes_payload_once_and_creates_account`, `test_widget_existing_user_is_still_one_time`, `test_oidc_428_leaves_the_token_unconsumed`, `test_oidc_retry_with_consent_consumes_token_once_and_creates_account`, `test_oidc_existing_user_is_still_one_time`
+- `tests/cabinet/test_telegram_email_link_subscription.py` — Python-модуль
+  Классы: нет
+  Функции: `test_email_login_loads_the_subscription_retained_in_telegram`
 - `tests/cabinet/test_telegram_login_claims_phantom.py` — Python-модуль
   Классы: нет
   Функции: `test_phantom_is_claimed_instead_of_creating_a_second_account`, `test_without_phantom_user_is_created_as_before`, `test_without_username_phantom_is_not_even_looked_up`, `test_lost_claim_race_returns_the_existing_user` — claim_phantom вернул (False, existing): telegram_id уже завёл бот — берём его запись., `test_failed_claim_without_fallback_falls_through_to_create`
@@ -4944,7 +4947,7 @@
   Функции: `test_cancel_button_reopens_device_list`, `test_typed_cancel_reopens_device_list`, `test_valid_name_saves_and_reopens`, `test_empty_after_normalize_keeps_state_for_retry`
 - `tests/handlers/test_email_link.py` — Python-модуль
   Классы: нет
-  Функции: `code_cache`, `test_code_is_bound_to_telegram_user_and_consumed_once`, `test_choice_is_bound_to_user_and_consumed_once`, `test_new_email_becomes_verified_passwordless_login`, `test_existing_unverified_email_can_be_confirmed_without_replacing_it`, `test_email_entry_sends_code_without_looking_up_account`, `test_other_telegram_email_is_rejected_after_code`, `test_two_subscriptions_offer_both_links_after_verification`, `test_confirmation_keeps_selected_link_and_reports_actual_duration`
+  Функции: `code_cache`, `test_code_is_bound_to_telegram_user_and_consumed_once`, `test_choice_is_bound_to_user_and_consumed_once`, `test_new_email_becomes_verified_passwordless_login`, `test_merge_cannot_commit_without_the_confirmed_email`, `test_existing_unverified_email_can_be_confirmed_without_replacing_it`, `test_email_entry_sends_code_without_looking_up_account`, `test_other_telegram_email_is_rejected_after_code`, `test_two_subscriptions_offer_both_links_after_verification`, `test_confirmation_keeps_selected_link_and_reports_actual_duration`
 - `tests/handlers/test_gift_deeplink_activation.py` — Python-модуль
   Классы: `TestGiftDeeplinkActivation` (7 методов), `TestGiftSubscriptionActivationMultiTariff` (3 методов), `TestGiftSubscriptionActivationSingleTariff` (3 методов), `TestGiftProvisioningInvariants` (2 методов)
   Функции: нет

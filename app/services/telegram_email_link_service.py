@@ -212,6 +212,10 @@ async def apply_email_link(
                 telegram_email_link=True,
                 selected_subscription_pair=pair,
             )
+            if normalize_email(user.email) != proof['email']:
+                # The verified address must be transferred with the account. A
+                # merge without it would create a new empty user at the next login.
+                raise EmailLinkError('changed')
             # The OTP proves control of the email even if the existing row was unverified.
             user.email_verified = True
             user.email_verified_at = datetime.now(UTC)
