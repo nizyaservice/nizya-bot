@@ -23,6 +23,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.database.models import Subscription, SubscriptionStatus, User, UserStatus
+from app.external.remnawave_api import RemnaWaveAPIError
 from app.services.panel_sync import push_subscription, resolve_panel_identity
 from app.services.panel_sync.identity import (
     PanelAccountOwnedByAnotherUser,
@@ -303,6 +304,32 @@ async def test_the_owner_still_writes_into_its_own_account(monkeypatch) -> None:
 
     assert result.action == 'updated'
     assert api.update_user.await_args.kwargs['user_id'] == PANEL_ID
+
+
+@pytest.mark.asyncio
+async def test_new_telegram_purchase_after_subscription_was_moved_to_portal(monkeypatch) -> None:
+    async with memory_session(monkeypatch, TABLES) as db:
+        telegram = _user(1, telegram_id=7012345678)
+        portal = _user(2, email='user@example.com', remnawave_id=PANEL_ID)
+        new_sub = _sub(11, 1, status='active', days=30)
+        old_sub = _sub(12, 2, status='active', days=30, remnawave_id=PANEL_ID)
+        db.add_all([telegram, portal, new_sub, old_sub])
+        await db.commit()
+        existing = _panel_737()
+        existing.telegram_id = None
+        created = _panel_737()
+        created.id = 812
+        created.short_uuid = 's812'
+        api = _api(get_user_by_username=existing)
+        api.create_user.side_effect = [RemnaWaveAPIError('Username already exists', 409), created]
+
+        result = await push_subscription(api, telegram, new_sub, db=db, multi_tariff=False, now=NOW)
+
+        assert result.panel_user_id == 812
+        assert new_sub.remnawave_id == 812
+        assert old_sub.remnawave_id == PANEL_ID
+        assert api.create_user.await_args.kwargs['username'].endswith('_sub11')
+        api.update_user.assert_not_awaited()
 
 
 # --- мониторинг: чужой срок себе не забираем ---------------------------------

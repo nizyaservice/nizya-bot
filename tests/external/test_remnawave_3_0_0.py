@@ -274,6 +274,17 @@ async def test_update_user_clears_email_only_when_explicitly_requested():
     assert 'email' not in api._make_request.call_args.args[2]
 
 
+async def test_update_user_clears_telegram_only_when_explicitly_requested():
+    api = _api()
+    api._make_request = AsyncMock(return_value={'response': _user_payload()})
+
+    await api.update_user(42, clear_telegram_id=True, email='person@example.com')
+    assert api._make_request.call_args.args[2] == {'id': 42, 'telegramId': None, 'email': 'person@example.com'}
+
+    await api.update_user(42, telegram_id=None)
+    assert 'telegramId' not in api._make_request.call_args.args[2]
+
+
 async def test_update_user_coerces_digit_string_id_to_number():
     api = _api()
     api._make_request = AsyncMock(return_value={'response': _user_payload()})

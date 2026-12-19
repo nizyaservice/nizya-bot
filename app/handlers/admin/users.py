@@ -2572,10 +2572,26 @@ async def confirm_user_email_unlink(callback: types.CallbackQuery, db_user: User
         texts.t(
             'ADMIN_USER_EMAIL_UNLINK_CONFIRM',
             'Отвязать почту <b>{email}</b> от Telegram-аккаунта <code>{telegram_id}</code>?\n\n'
-            'Вход по этой почте и текущие сессии кабинета будут отозваны. Подписки и баланс останутся у текущего пользователя.',
+            'Выберите, в каком аккаунте останутся подписки. Во втором аккаунте подписок не будет. '
+            'Баланс останется в Telegram, текущие сессии кабинета будут отозваны. '
+            'При переносе на портал автопродление будет отключено.',
         ).format(email=html.escape(user.email), telegram_id=user.telegram_id),
-        reply_markup=get_confirmation_keyboard(
-            f'admin_user_email_unlink_confirm_{user_id}_{fingerprint}', f'admin_user_manage_{user_id}', db_user.language
+        reply_markup=types.InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    types.InlineKeyboardButton(
+                        text=texts.t('ADMIN_USER_EMAIL_UNLINK_KEEP_TELEGRAM', 'Оставить в Telegram'),
+                        callback_data=f'admin_user_email_unlink_confirm_{user_id}_{fingerprint}_t',
+                    )
+                ],
+                [
+                    types.InlineKeyboardButton(
+                        text=texts.t('ADMIN_USER_EMAIL_UNLINK_KEEP_PORTAL', 'Оставить на портале'),
+                        callback_data=f'admin_user_email_unlink_confirm_{user_id}_{fingerprint}_p',
+                    )
+                ],
+                [types.InlineKeyboardButton(text=texts.BACK, callback_data=f'admin_user_manage_{user_id}')],
+            ]
         ),
     )
     await callback.answer()
@@ -2584,12 +2600,31 @@ async def confirm_user_email_unlink(callback: types.CallbackQuery, db_user: User
 @admin_required
 @error_handler
 async def unlink_user_email(callback: types.CallbackQuery, db_user: User, db: AsyncSession):
-    parts = callback.data.split('_')
-    user_id, fingerprint = int(parts[-2]), parts[-1]
     texts = get_texts(db_user.language)
-    success = await UserService().unlink_user_email(db, user_id, db_user.id, fingerprint)
+    parts = callback.data.removeprefix('admin_user_email_unlink_confirm_').split('_')
+    if len(parts) != 3 or not parts[0].isdigit() or parts[2] not in ('t', 'p'):
+        await callback.answer(
+            texts.t('ADMIN_USER_EMAIL_UNLINK_UNAVAILABLE', 'Почта не привязана или карточка устарела.'), show_alert=True
+        )
+        return
+    user_id, fingerprint = int(parts[0]), parts[1]
+    keep_subscription_on = 'telegram' if parts[2] == 't' else 'portal'
+    from app.services.grace_access_runtime import GraceAccessDeletionBlocked
+
+    try:
+        success = await UserService().unlink_user_email(db, user_id, db_user.id, fingerprint, keep_subscription_on)
+    except GraceAccessDeletionBlocked:
+        await callback.answer(
+            texts.t('ADMIN_USER_EMAIL_UNLINK_GRACE_BLOCKED', 'Перенос невозможен, пока действует льготный доступ.'),
+            show_alert=True,
+        )
+        return
     message = (
-        texts.t('ADMIN_USER_EMAIL_UNLINK_SUCCESS', '✅ Почта отвязана от Telegram-аккаунта.')
+        (
+            texts.t('ADMIN_USER_EMAIL_UNLINK_SUCCESS_TELEGRAM', '✅ Почта отвязана. Подписки остались в Telegram.')
+            if keep_subscription_on == 'telegram'
+            else texts.t('ADMIN_USER_EMAIL_UNLINK_SUCCESS_PORTAL', '✅ Почта отвязана. Подписки перенесены на портал.')
+        )
         if success
         else texts.t('ADMIN_USER_EMAIL_UNLINK_UNAVAILABLE', 'Почта не привязана или карточка устарела.')
     )

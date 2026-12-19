@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 import structlog
 from aiogram import Bot, types
@@ -18,6 +18,7 @@ from app.database.crud.user import (
     add_user_balance,
     change_user_bonus_points,
     clear_user_email,
+    create_user_by_email,
     get_inactive_users,
     get_referrals,
     get_user_by_id,
@@ -88,8 +89,17 @@ class DeleteUserResult:
 
 
 class UserService:
-    async def unlink_user_email(self, db: AsyncSession, user_id: int, admin_id: int, expected_fingerprint: str) -> bool:
-        """Release the email of a Telegram user and revoke their cabinet credentials."""
+    async def unlink_user_email(
+        self,
+        db: AsyncSession,
+        user_id: int,
+        admin_id: int,
+        expected_fingerprint: str,
+        keep_subscription_on: Literal['telegram', 'portal'],
+    ) -> bool:
+        """Split email and Telegram access, retaining subscription ownership on the chosen account."""
+        if keep_subscription_on not in ('telegram', 'portal'):
+            return False
         user = await get_user_by_id(db, user_id)
         if not user:
             return False
@@ -99,22 +109,86 @@ class UserService:
 
         old_email = user.email
         telegram_id = user.telegram_id
-        panel_ids = {subscription.remnawave_id for subscription in user.subscriptions if subscription.remnawave_id}
-        if user.remnawave_id:
-            panel_ids.add(user.remnawave_id)
-
         from app.database.crud.rbac import AuditLogCRUD
+        from app.services.grace_access_runtime import ensure_no_open_grace_for_users
+        from app.services.panel_sync import find_foreign_panel_owner
 
         try:
+            if keep_subscription_on == 'portal':
+                await ensure_no_open_grace_for_users(db, [user_id])
+                # Reload subscriptions after their locks have been acquired.
+                user = await lock_user_for_update(db, user)
+
+            subscriptions = list(user.subscriptions)
+            panel_ids = {sub.remnawave_id for sub in subscriptions if sub.remnawave_id}
+            panel_id = user.remnawave_id
+            if panel_id and panel_id not in panel_ids:
+                # The legacy user-level pointer can be stale in multi-tariff mode.
+                if await find_foreign_panel_owner(db, user, None, panel_id, multi_tariff=False):
+                    panel_id = None
+            if not panel_id and not settings.is_multi_tariff_enabled() and user.subscription:
+                panel_id = user.subscription.remnawave_id
+            if panel_id:
+                panel_ids.add(panel_id)
+            email_verified = user.email_verified
+            email_verified_at = user.email_verified_at
+            email_verification_source = user.email_verification_source
+
             clear_user_email(user)
             user.cabinet_auth_version = (user.cabinet_auth_version or 0) + 1
+            if keep_subscription_on == 'portal':
+                user.remnawave_id = None
+                user.referral_days_subscription_id = None
+
+            # The address and legacy panel identity have unique constraints.
+            await db.flush()
+            portal_user = await create_user_by_email(
+                db, old_email, password_hash=None, language=user.language, commit=False
+            )
+            portal_user.email_verified = email_verified
+            portal_user.email_verified_at = email_verified_at
+            portal_user.email_verification_source = email_verification_source
+            portal_user.status = user.status
+            portal_user.restriction_topup = user.restriction_topup
+            portal_user.restriction_subscription = user.restriction_subscription
+            portal_user.restriction_reason = user.restriction_reason
+
+            if keep_subscription_on == 'portal':
+                from app.services.cashera_recurring_cancel import cancel_cashera_recurring_for_subscription_safe
+                from app.services.payment.lava import cancel_lava_recurring_for_subscription_safe
+                from app.services.payment.platega import cancel_platega_recurring_for_subscription_safe
+
+                portal_user.remnawave_id = panel_id
+                portal_user.has_had_paid_subscription = user.has_had_paid_subscription
+                portal_user.trial_reset_at = user.trial_reset_at
+                for sub in subscriptions:
+                    # Payment mandates belong to the previous account.
+                    await cancel_platega_recurring_for_subscription_safe(db, sub.id, commit=False)
+                    await cancel_lava_recurring_for_subscription_safe(db, sub.id, commit=False)
+                    await cancel_cashera_recurring_for_subscription_safe(db, sub.id, commit=False)
+                    sub.autopay_enabled = False
+                    sub.user = portal_user
+
+            panel_owner = portal_user if keep_subscription_on == 'portal' else user
+            panel_description = settings.format_remnawave_user_description(
+                full_name=panel_owner.full_name,
+                username=panel_owner.username,
+                telegram_id=panel_owner.telegram_id,
+                email=panel_owner.email,
+                user_id=panel_owner.id,
+            )
             await db.execute(
                 update(CabinetRefreshToken)
                 .where(CabinetRefreshToken.user_id == user_id, CabinetRefreshToken.revoked_at.is_(None))
                 .values(revoked_at=datetime.now(UTC))
             )
             await AuditLogCRUD.create(
-                db, user_id=admin_id, action='user_email_unlinked', resource_type='user', resource_id=str(user_id)
+                db,
+                user_id=admin_id,
+                action='user_email_unlinked',
+                resource_type='user',
+                resource_id=str(user_id),
+                details={'keep_subscription_on': keep_subscription_on, 'portal_user_id': portal_user.id},
             )
             await db.commit()
         except Exception:
@@ -140,9 +214,11 @@ class UserService:
                 logger.warning('Email unlink cleanup failed', user_id=user_id, error=str(error))
 
         if panel_ids:
-            from app.services.remnawave_resync_service import clear_unlinked_email_from_panel
+            from app.services.remnawave_resync_service import sync_unlinked_email_panel_identity
 
-            await clear_unlinked_email_from_panel(panel_ids, telegram_id, old_email)
+            await sync_unlinked_email_panel_identity(
+                panel_ids, telegram_id, old_email, panel_description, keep_subscription_on=keep_subscription_on
+            )
         return True
 
     async def send_topup_success_to_user(

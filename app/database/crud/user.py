@@ -1721,6 +1721,8 @@ async def create_user_by_email(
     first_name: str | None = None,
     language: str = 'ru',
     referred_by_id: int | None = None,
+    *,
+    commit: bool = True,
 ) -> User:
     """
     Создать пользователя через email регистрацию (без Telegram).
@@ -1732,6 +1734,7 @@ async def create_user_by_email(
         first_name: Optional first name
         language: User language
         referred_by_id: Referrer user ID
+        commit: False to create the account within the caller's transaction without emitting a registration event.
 
     Returns:
         Created User object
@@ -1759,6 +1762,10 @@ async def create_user_by_email(
     )
 
     db.add(user)
+    if not commit:
+        await db.flush()
+        user.promo_group = default_group
+        return user
     await db.commit()
     await db.refresh(user)
 

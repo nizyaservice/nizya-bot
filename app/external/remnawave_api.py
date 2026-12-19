@@ -968,6 +968,7 @@ class RemnaWaveAPI:
         active_internal_squads: list[str] | None = None,
         external_squad_uuid: str | type(...) | None = ...,
         clear_email: bool = False,
+        clear_telegram_id: bool = False,
     ) -> RemnaWaveUser:
         # 3.0.0: UpdateUserCommand.RequestBodySchema не имеет поля `uuid`, а
         # .refine((d) => d.username ?? d.id) требует хотя бы один из двух —
@@ -983,7 +984,9 @@ class RemnaWaveAPI:
             data['trafficLimitStrategy'] = traffic_limit_strategy.value
         if expire_at:
             data['expireAt'] = expire_at.isoformat()
-        if telegram_id is not None:
+        if clear_telegram_id:
+            data['telegramId'] = None
+        elif telegram_id is not None:
             data['telegramId'] = telegram_id
         if clear_email:
             data['email'] = None

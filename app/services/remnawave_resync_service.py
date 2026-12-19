@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,8 +14,15 @@ from app.services.subscription_service import SubscriptionService
 logger = structlog.get_logger(__name__)
 
 
-async def clear_unlinked_email_from_panel(panel_ids: set[int], telegram_id: int, old_email: str) -> None:
-    """Remove the detached email from the user's existing panel identities, if still present."""
+async def sync_unlinked_email_panel_identity(
+    panel_ids: set[int],
+    telegram_id: int,
+    old_email: str,
+    description: str,
+    *,
+    keep_subscription_on: Literal['telegram', 'portal'],
+) -> None:
+    """Update the owner of the retained panel accounts without changing VPN access."""
     from app.services.panel_sync import patch_panel_account
     from app.services.remnawave_service import RemnaWaveService
 
@@ -27,16 +34,22 @@ async def clear_unlinked_email_from_panel(panel_ids: set[int], telegram_id: int,
             for panel_id in sorted(panel_ids):
                 try:
                     panel_user = await api.get_user_by_id(panel_id)
-                    if (
-                        panel_user
-                        and panel_user.telegram_id in (None, telegram_id)
-                        and ((panel_user.email or '').strip().lower() == old_email.strip().lower())
-                    ):
-                        await patch_panel_account(api, user_id=panel_id, clear_email=True)
+                    if not panel_user or panel_user.telegram_id not in (None, telegram_id):
+                        continue
+                    if panel_user.email and panel_user.email.strip().lower() != old_email.strip().lower():
+                        continue
+                    if keep_subscription_on == 'portal':
+                        await patch_panel_account(
+                            api, user_id=panel_id, clear_telegram_id=True, email=old_email, description=description
+                        )
+                    else:
+                        await patch_panel_account(
+                            api, user_id=panel_id, telegram_id=telegram_id, clear_email=True, description=description
+                        )
                 except Exception as error:
-                    logger.warning('Failed to clear unlinked panel email', panel_user_id=panel_id, error=str(error))
+                    logger.warning('Failed to sync unlinked panel identity', panel_user_id=panel_id, error=str(error))
     except Exception as error:
-        logger.warning('Failed to clear unlinked email in panel', telegram_id=telegram_id, error=str(error))
+        logger.warning('Failed to sync unlinked panel identities', telegram_id=telegram_id, error=str(error))
 
 
 async def resync_user_subscriptions_with_panel(

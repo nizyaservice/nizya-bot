@@ -208,7 +208,7 @@ async def push_subscription(
                 subscription_id=getattr(subscription, 'id', None),
                 panel_user_id=panel_user_id,
             )
-            panel_user = await create(**payload.create_kwargs(now=moment))
+            panel_user = await _create_panel_user(api, create, payload, user, subscription, db, multi_tariff, moment)
             # Связь ОБЯЗАНА перезаписаться: в колонке лежит id аккаунта, которого
             # в панели больше нет. Оставить его — значит на каждом следующем
             # проходе снова не находить аккаунт и заводить ещё один дубль.
@@ -250,7 +250,7 @@ async def push_subscription(
             panel_user_id=getattr(panel_user, 'id', None) or panel_user_id,
         )
 
-    panel_user = await create(**payload.create_kwargs(now=moment))
+    panel_user = await _create_panel_user(api, create, payload, user, subscription, db, multi_tariff, moment)
     # Аккаунт не нашёлся ни одним ключом, и записанные id проверкой признаны
     # мёртвыми — связь ОБЯЗАНА перезаписаться. Иначе колонка остаётся занятой
     # адресом удалённой учётки: следующее нажатие снова её не найдёт и заведёт
@@ -265,6 +265,32 @@ async def push_subscription(
         dead_panel_user_id=_dead_user_link(identity, user),
     )
     return PanelWriteResult(panel_user=panel_user, action='created', panel_user_id=getattr(panel_user, 'id', None))
+
+
+async def _create_panel_user(api, create, payload, user, subscription, db, multi_tariff, now):
+    kwargs = payload.create_kwargs(now=now)
+    try:
+        return await create(**kwargs)
+    except RemnaWaveAPIError as error:
+        if error.status_code != 409 or multi_tariff or db is None:
+            raise
+        existing = await api.get_user_by_username(payload.username)
+        if existing is None or not await find_foreign_panel_owner(
+            db, user, subscription, existing.id, multi_tariff=False
+        ):
+            raise
+
+        # После отвязки с переносом на портал прежнее имя панели остаётся
+        # за оплаченной подпиской. Для новой покупки в Telegram нужно своё имя.
+        kwargs['username'] = settings.build_remnawave_subscription_username(
+            full_name=user.full_name,
+            username=user.username,
+            telegram_id=user.telegram_id,
+            email=user.email,
+            user_id=user.id,
+            suffix=f'_sub{subscription.id}',
+        )
+        return await create(**kwargs)
 
 
 async def _extinguish_stale_date(
@@ -401,6 +427,7 @@ async def patch_panel_account(
     hwid_device_limit: int | None = None,
     tag: str | type(...) | None = ...,
     clear_email: bool = False,
+    clear_telegram_id: bool = False,
     update_call=None,
 ) -> RemnaWaveUser:
     """Обновить карточку аккаунта в панели, не трогая состояние подписки.
@@ -418,7 +445,9 @@ async def patch_panel_account(
     kwargs: dict = {'user_id': user_id}
     if description is not None:
         kwargs['description'] = description
-    if telegram_id is not None:
+    if clear_telegram_id:
+        kwargs['clear_telegram_id'] = True
+    elif telegram_id is not None:
         kwargs['telegram_id'] = telegram_id
     if clear_email:
         kwargs['clear_email'] = True
